@@ -1,0 +1,174 @@
+@* Other running costs: insurance, token tax/registration, tyres, washing, parking, tolls. *@
+@inject RecordsApiClient RecordsApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    @if (!ReadOnly)
+    {
+        @if (_form is null)
+        {
+            <div><MudButton OnClick="StartAdd" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Add expense</MudButton></div>
+        }
+        else
+        {
+            <MudPaper Outlined Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">@(_editingId is null ? "Add expense" : "Edit expense")</MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4"><MudDatePicker Label="Date" @bind-Date="_form.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudSelect T="ExpenseCategory" Label="Category" @bind-Value="_form.Category" Variant="Variant.Outlined">
+                            @foreach (var c in Enum.GetValues<ExpenseCategory>())
+                            {
+                                <MudSelectItem Value="c">@Fmt.Words(c)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Amount (Rs)" @bind-Value="_form.Amount" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12"><MudTextField T="string" Label="Description" @bind-Value="_form.Description" Variant="Variant.Outlined" /></MudItem>
+                </MudGrid>
+                <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                    <MudButton OnClick="() => _form = null">Cancel</MudButton>
+                    <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">@(_busy ? "Saving…" : "Save")</MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+    }
+
+    @if (_items is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_items.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No expenses recorded yet.</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Hover Elevation="0">
+                <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="text-right">Amount</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var e in _items)
+                    {
+                        <tr>
+                            <td>@Fmt.Date(e.Date)</td>
+                            <td>@Fmt.Words(e.Category)</td>
+                            <td>@e.Description @if (e.DocumentCount > 0) { <MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" Title="Receipt attached" /> }</td>
+                            <td class="text-right">@Fmt.Pkr(e.Amount)</td>
+                            <td class="text-nowrap">
+                                @if (!ReadOnly)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(e)" aria-label="Edit" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(e)" aria-label="Delete" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool ReadOnly => Vehicle.Status == VehicleStatus.Sold;
+
+    private IReadOnlyList<ExpenseResponse>? _items;
+    private ExpenseForm? _form;
+    private Guid? _editingId;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await RecordsApi.ListExpensesAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _items = [];
+        }
+    }
+
+    private void StartAdd()
+    {
+        _editingId = null;
+        _form = new ExpenseForm();
+    }
+
+    private void StartEdit(ExpenseResponse e)
+    {
+        _editingId = e.Id;
+        _form = new ExpenseForm { Date = Fmt.ToDateTime(e.Date), Category = e.Category, Amount = e.Amount, Description = e.Description };
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            var f = _form!;
+            var request = new ExpenseRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.Category, f.Amount, f.Description);
+            if (_editingId is { } id)
+            {
+                await RecordsApi.UpdateExpenseAsync(id, request);
+            }
+            else
+            {
+                await RecordsApi.AddExpenseAsync(Vehicle.Id, request);
+            }
+
+            Snackbar.Add("Expense saved.", Severity.Success);
+            _form = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(ExpenseResponse e)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete expense?", $"{Fmt.Words(e.Category)} on {Fmt.Date(e.Date)} ({Fmt.Pkr(e.Amount)}).",
+                yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await RecordsApi.DeleteExpenseAsync(e.Id);
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private sealed class ExpenseForm
+    {
+        public DateTime? Date { get; set; } = DateTime.Today;
+
+        public ExpenseCategory Category { get; set; } = ExpenseCategory.Insurance;
+
+        public decimal Amount { get; set; }
+
+        public string? Description { get; set; }
+    }
+}

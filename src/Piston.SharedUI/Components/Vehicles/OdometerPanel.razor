@@ -1,0 +1,107 @@
+@* Odometer history and a quick "add reading" form. Readings lower than the one before are flagged. *@
+@inject RecordsApiClient RecordsApi
+@inject ISnackbar Snackbar
+
+<MudPaper Outlined Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-2">Odometer</MudText>
+
+    @if (Vehicle.Status != VehicleStatus.Sold)
+    {
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+            <MudNumericField T="int?" Label="Reading (km)" @bind-Value="_km" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:180px" />
+            <MudDatePicker Label="Date" @bind-Date="_date" MaxDate="DateTime.Today" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:180px" />
+            <MudButton OnClick="AddAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_km is null || _busy)">Add reading</MudButton>
+        </MudStack>
+    }
+
+    @if (_readings is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" Class="mt-3" />
+    }
+    else
+    {
+        <MudSimpleTable Dense Elevation="0" Class="mt-2">
+            <thead><tr><th>Date</th><th>Reading</th><th>From</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in _readings.Take(_showAll ? int.MaxValue : 5))
+                {
+                    <tr>
+                        <td>@Fmt.Date(r.RecordedAt)</td>
+                        <td>@Fmt.Km(r.ReadingKm)</td>
+                        <td>@Fmt.Words(r.Source)</td>
+                        <td>
+                            @if (r.IsFlagged)
+                            {
+                                <MudTooltip Text="Lower than the previous reading: a typo, or the meter may have been rolled back.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Flag">Flagged</MudChip>
+                                </MudTooltip>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_readings.Count > 5)
+        {
+            <MudButton Size="Size.Small" OnClick="() => _showAll = !_showAll">@(_showAll ? "Show fewer" : $"Show all {_readings.Count}")</MudButton>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<OdometerReadingResponse>? _readings;
+    private int? _km;
+    private DateTime? _date = DateTime.Today;
+    private bool _busy;
+    private bool _showAll;
+    private DateTimeOffset _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The vehicle object changes after every record write; reload readings then.
+        if (_loadedFor != Vehicle.UpdatedAt || _readings is null)
+        {
+            _loadedFor = Vehicle.UpdatedAt;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _readings = await RecordsApi.ListOdometerAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _readings = [];
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        try
+        {
+            var reading = await RecordsApi.AddOdometerAsync(Vehicle.Id, new AddOdometerReadingRequest(_km!.Value, Fmt.ToDateOnly(_date)));
+            Snackbar.Add(reading.IsFlagged ? "Saved, but flagged: lower than the previous reading." : "Reading saved.",
+                reading.IsFlagged ? Severity.Warning : Severity.Success);
+            _km = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

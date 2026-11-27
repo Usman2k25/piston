@@ -1,0 +1,112 @@
+@* Running costs of one car. Every number is calculated by the API in C#; this only shows them. *@
+@inject VehiclesApiClient VehiclesApi
+
+<MudPaper Outlined Class="pa-4">
+    <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.h6">Running costs</MudText>
+        @if (_summary is not null)
+        {
+            <MudTooltip Text="Cost summaries are cached for 2 minutes and recalculated after any change.">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Calculated @_summary.CalculatedAt.ToLocalTime().ToString("HH:mm:ss")</MudText>
+            </MudTooltip>
+        }
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense Class="mt-2">@_error</MudAlert>
+    }
+    else if (_summary is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" Class="mt-3" />
+    }
+    else
+    {
+        var s = _summary;
+        <MudGrid Spacing="2" Class="mt-1">
+            @Stat("Total cost", Fmt.Pkr(s.TotalCost), $"Fuel {Fmt.Pkr(s.FuelCost)} · Service {Fmt.Pkr(s.ServiceCost)} · Other {Fmt.Pkr(s.ExpenseCost)}")
+            @Stat("Cost per km", s.CostPerKm is null ? "—" : $"Rs {Fmt.Number(s.CostPerKm)}", $"over {Fmt.Km(s.DistanceKm)} recorded")
+            @Stat("Fuel economy", s.FuelEconomy.KmPerLitre is null ? "—" : $"{Fmt.Number(s.FuelEconomy.KmPerLitre)} km/L",
+                s.FuelEconomy.KmPerLitre is null ? "needs two full-tank fills" : $"full-to-full over {Fmt.Km(s.FuelEconomy.DistanceKm)}")
+            @Stat("Fuel cost per km", s.FuelEconomy.CostPerKm is null ? "—" : $"Rs {Fmt.Number(s.FuelEconomy.CostPerKm)}",
+                $"{Fmt.Number(s.FuelEconomy.Litres)} L measured")
+        </MudGrid>
+
+        @if (s.FlaggedReadings > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense Class="mt-3">
+                @s.FlaggedReadings odometer reading@(s.FlaggedReadings == 1 ? " is" : "s are") lower than the reading before. They are left out of distance.
+            </MudAlert>
+        }
+
+        <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Monthly spend</MudText>
+        @if (s.MonthlySpend.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">No costs recorded yet.</MudText>
+        }
+        else
+        {
+            var months = s.MonthlySpend
+                .GroupBy(m => (m.Year, m.Month))
+                .OrderByDescending(g => g.Key.Year).ThenByDescending(g => g.Key.Month)
+                .Take(12)
+                .Select(g => (g.Key.Year, g.Key.Month, Total: g.Sum(x => x.Amount), Parts: g.OrderByDescending(x => x.Amount).ToList()))
+                .ToList();
+            var max = months.Max(m => m.Total);
+            <MudStack Spacing="2">
+                @foreach (var m in months)
+                {
+                    <div>
+                        <MudStack Row Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2">@Fmt.Month(m.Year, m.Month)</MudText>
+                            <MudText Typo="Typo.body2"><b>@Fmt.Pkr(m.Total)</b></MudText>
+                        </MudStack>
+                        <MudProgressLinear Value="@((double)(max == 0 ? 0 : m.Total / max * 100))" Color="Color.Primary" Rounded Size="Size.Small" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @string.Join(" · ", m.Parts.Select(p => $"{p.Category} {Fmt.Pkr(p.Amount)}"))
+                        </MudText>
+                    </div>
+                }
+            </MudStack>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Guid VehicleId { get; set; }
+
+    /// <summary>Bumped by the page after a change, so the card reloads.</summary>
+    [Parameter] public int Version { get; set; }
+
+    private CostSummaryResponse? _summary;
+    private string? _error;
+    private int _loadedVersion = -1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedVersion == Version)
+        {
+            return;
+        }
+
+        _loadedVersion = Version;
+        try
+        {
+            _summary = await VehiclesApi.GetCostSummaryAsync(VehicleId);
+            _error = null;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private static RenderFragment Stat(string label, string value, string hint) => __builder =>
+    {
+        <MudItem xs="12" sm="6">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@label</MudText>
+            <MudText Typo="Typo.h5">@value</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@hint</MudText>
+        </MudItem>
+    };
+}

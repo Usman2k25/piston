@@ -1,0 +1,250 @@
+@* Workshop visits (maintenance, repair, modification, inspection) with part lines. Total = labour + parts. *@
+@inject RecordsApiClient RecordsApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    @if (!ReadOnly)
+    {
+        @if (_form is null)
+        {
+            <div><MudButton OnClick="StartAdd" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Add service</MudButton></div>
+        }
+        else
+        {
+            <MudPaper Outlined Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">@(_editingId is null ? "Add service" : "Edit service")</MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="8"><MudTextField T="string" Label="Title" @bind-Value="_form.Title" Placeholder="e.g. Oil change, brake pads" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudDatePicker Label="Date" @bind-Date="_form.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudSelect T="ServiceType" Label="Type" @bind-Value="_form.Type" Variant="Variant.Outlined">
+                            @foreach (var t in Enum.GetValues<ServiceType>())
+                            {
+                                <MudSelectItem Value="t">@Fmt.Words(t)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudSelect T="ServiceCategory" Label="Category" @bind-Value="_form.Category" Variant="Variant.Outlined">
+                            @foreach (var c in Enum.GetValues<ServiceCategory>())
+                            {
+                                <MudSelectItem Value="c">@Fmt.Words(c)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="4"><MudNumericField T="int" Label="Odometer (km)" @bind-Value="_form.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField T="string" Label="Workshop" @bind-Value="_form.Workshop" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudNumericField T="decimal" Label="Labour (Rs)" @bind-Value="_form.LabourCost" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12"><MudTextField T="string" Label="Notes" @bind-Value="_form.Description" Lines="2" Variant="Variant.Outlined" /></MudItem>
+                </MudGrid>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Parts</MudText>
+                @foreach (var item in _form.Items)
+                {
+                    <MudGrid Spacing="1" Class="mb-1">
+                        <MudItem xs="12" sm="4"><MudTextField T="string" Label="Part" @bind-Value="item.PartName" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="6" sm="3"><MudTextField T="string" Label="Brand" @bind-Value="item.Brand" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="3" sm="2"><MudNumericField T="decimal" Label="Qty" @bind-Value="item.Quantity" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="3" sm="2"><MudNumericField T="decimal" Label="Unit Rs" @bind-Value="item.UnitCost" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="12" sm="1" Class="d-flex align-center">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" OnClick="() => _form.Items.Remove(item)" aria-label="Remove part" />
+                        </MudItem>
+                    </MudGrid>
+                }
+                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _form.Items.Add(new ItemForm())">Add part</MudButton>
+
+                <MudText Typo="Typo.body1" Class="mt-3">
+                    Total <b>@Fmt.Pkr(_form.LabourCost + _form.Items.Sum(i => i.Quantity * i.UnitCost))</b>
+                </MudText>
+                <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                    <MudButton OnClick="() => _form = null">Cancel</MudButton>
+                    <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">@(_busy ? "Saving…" : "Save")</MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+    }
+
+    @if (_items is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_items.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No services recorded yet.</MudText>
+    }
+    else
+    {
+        @foreach (var s in _items)
+        {
+            <MudPaper Outlined Class="pa-3">
+                <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap">
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @Fmt.Date(s.Date) · @Fmt.Km(s.OdometerKm) · @Fmt.Words(s.Type) · @Fmt.Words(s.Category)
+                        </MudText>
+                        <MudText Typo="Typo.subtitle1"><b>@s.Title</b>@(s.Workshop is null ? "" : $" at {s.Workshop}")</MudText>
+                        @if (s.Description is not null)
+                        {
+                            <MudText Typo="Typo.body2">@s.Description</MudText>
+                        }
+                    </div>
+                    <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                        @if (s.DocumentCount > 0)
+                        {
+                            <MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" Title="Invoice attached" />
+                        }
+                        <MudText Typo="Typo.h6">@Fmt.Pkr(s.TotalCost)</MudText>
+                        @if (!ReadOnly)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(s)" aria-label="Edit" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(s)" aria-label="Delete" />
+                        }
+                    </MudStack>
+                </MudStack>
+                @if (s.Items.Count > 0)
+                {
+                    <MudSimpleTable Dense Elevation="0" Class="mt-2">
+                        <tbody>
+                            @foreach (var i in s.Items)
+                            {
+                                <tr><td>@i.PartName @(i.Brand is null ? "" : $"({i.Brand})")</td><td>@Fmt.Number(i.Quantity) × @Fmt.Pkr(i.UnitCost)</td><td class="text-right">@Fmt.Pkr(i.Total)</td></tr>
+                            }
+                            <tr><td>Labour</td><td></td><td class="text-right">@Fmt.Pkr(s.LabourCost)</td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudPaper>
+        }
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool ReadOnly => Vehicle.Status == VehicleStatus.Sold;
+
+    private IReadOnlyList<ServiceRecordResponse>? _items;
+    private ServiceForm? _form;
+    private Guid? _editingId;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await RecordsApi.ListServicesAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _items = [];
+        }
+    }
+
+    private void StartAdd()
+    {
+        _editingId = null;
+        _form = new ServiceForm { OdometerKm = Vehicle.CurrentOdometerKm };
+    }
+
+    private void StartEdit(ServiceRecordResponse s)
+    {
+        _editingId = s.Id;
+        _form = new ServiceForm
+        {
+            Date = Fmt.ToDateTime(s.Date), OdometerKm = s.OdometerKm, Type = s.Type, Category = s.Category, Title = s.Title,
+            Description = s.Description, Workshop = s.Workshop, LabourCost = s.LabourCost,
+            Items = s.Items.Select(i => new ItemForm { PartName = i.PartName, Brand = i.Brand, Quantity = i.Quantity, UnitCost = i.UnitCost }).ToList(),
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            var f = _form!;
+            var request = new ServiceRecordRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.OdometerKm, f.Type, f.Category, f.Title ?? "",
+                f.Description, f.Workshop, f.LabourCost,
+                f.Items.Select(i => new ServiceItemRequest(i.PartName ?? "", i.Brand, i.Quantity, i.UnitCost)).ToList());
+            if (_editingId is { } id)
+            {
+                await RecordsApi.UpdateServiceAsync(id, request);
+            }
+            else
+            {
+                await RecordsApi.AddServiceAsync(Vehicle.Id, request);
+            }
+
+            Snackbar.Add("Service saved.", Severity.Success);
+            _form = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(ServiceRecordResponse s)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete service?", $"{s.Title} on {Fmt.Date(s.Date)} ({Fmt.Pkr(s.TotalCost)}).",
+                yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await RecordsApi.DeleteServiceAsync(s.Id);
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private sealed class ServiceForm
+    {
+        public DateTime? Date { get; set; } = DateTime.Today;
+
+        public int OdometerKm { get; set; }
+
+        public ServiceType Type { get; set; } = ServiceType.Maintenance;
+
+        public ServiceCategory Category { get; set; } = ServiceCategory.Oil;
+
+        public string? Title { get; set; }
+
+        public string? Description { get; set; }
+
+        public string? Workshop { get; set; }
+
+        public decimal LabourCost { get; set; }
+
+        public List<ItemForm> Items { get; set; } = [];
+    }
+
+    private sealed class ItemForm
+    {
+        public string? PartName { get; set; }
+
+        public string? Brand { get; set; }
+
+        public decimal Quantity { get; set; } = 1;
+
+        public decimal UnitCost { get; set; }
+    }
+}

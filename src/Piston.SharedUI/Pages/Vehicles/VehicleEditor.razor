@@ -1,0 +1,204 @@
+@page "/vehicles/new"
+@page "/vehicles/{Id:guid}/edit"
+@inject VehiclesApiClient VehiclesApi
+@inject ReferenceApiClient ReferenceApi
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Add vehicle" : "Edit vehicle") · Piston</PageTitle>
+
+<MudStack Spacing="4" Style="max-width:880px">
+    <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@(IsNew ? "vehicles" : $"vehicles/{Id}")" aria-label="Back" />
+        <MudText Typo="Typo.h4" HtmlTag="h1">@(IsNew ? "Add vehicle" : "Edit vehicle")</MudText>
+    </MudStack>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">The car</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6">
+                    <MudAutocomplete T="string" Label="Make" @bind-Value="_m.Make" SearchFunc="SearchMakes" CoerceValue
+                                     Variant="Variant.Outlined" Required MaxItems="50" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudAutocomplete T="string" Label="Model" @bind-Value="_m.Model" SearchFunc="SearchModels" CoerceValue
+                                     Variant="Variant.Outlined" Required MaxItems="50" />
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudNumericField T="int" Label="Year" @bind-Value="_m.Year" Min="1950" Max="@(DateTime.Today.Year + 1)" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudTextField T="string" Label="Variant" @bind-Value="_m.Variant" Placeholder="e.g. VXL, Oriel" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="Registration no." @bind-Value="_m.RegistrationNo" Placeholder="LEA-21-1234" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6" sm="4">
+                    <MudSelect T="FuelType" Label="Fuel" @bind-Value="_m.FuelType" Variant="Variant.Outlined">
+                        @foreach (var f in Enum.GetValues<FuelType>())
+                        {
+                            <MudSelectItem Value="f">@Fmt.Words(f)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="4">
+                    <MudSelect T="Transmission" Label="Transmission" @bind-Value="_m.Transmission" Variant="Variant.Outlined">
+                        @foreach (var t in Enum.GetValues<Transmission>())
+                        {
+                            <MudSelectItem Value="t">@Fmt.Words(t)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField T="string" Label="Colour" @bind-Value="_m.Colour" Variant="Variant.Outlined" />
+                </MudItem>
+                @if (IsNew)
+                {
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField T="int" Label="Current odometer (km)" @bind-Value="_m.OdometerKm" Min="0" Variant="Variant.Outlined"
+                                         HelperText="Saved as the first reading of the car's history." />
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6">Purchase (optional)</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">Used for profit when you sell the car.</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="decimal?" Label="Price (Rs)" @bind-Value="_m.PurchasePrice" Min="0" Variant="Variant.Outlined" Format="N0" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudDatePicker Label="Date bought" @bind-Date="_m.PurchaseDate" MaxDate="DateTime.Today" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField T="string" Label="Bought from" @bind-Value="_m.PurchasedFrom" Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+
+        <MudStack Row Justify="Justify.FlexEnd">
+            <MudButton Href="@(IsNew ? "vehicles" : $"vehicles/{Id}")" Variant="Variant.Text">Cancel</MudButton>
+            <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">
+                @(_busy ? "Saving…" : IsNew ? "Add vehicle" : "Save changes")
+            </MudButton>
+        </MudStack>
+    }
+</MudStack>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool IsNew => Id is null;
+
+    private readonly VehicleForm _m = new();
+    private IReadOnlyList<MakeResponse> _makes = [];
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _makes = await ReferenceApi.ListMakesAsync();
+            if (Id is { } id)
+            {
+                var v = await VehiclesApi.GetAsync(id);
+                _m.Make = v.Make;
+                _m.Model = v.Model;
+                _m.Year = v.Year;
+                _m.Variant = v.Variant;
+                _m.RegistrationNo = v.RegistrationNo;
+                _m.FuelType = v.FuelType;
+                _m.Transmission = v.Transmission;
+                _m.Colour = v.Colour;
+                _m.PurchasePrice = v.PurchasePrice;
+                _m.PurchaseDate = Fmt.ToDateTime(v.PurchaseDate);
+                _m.PurchasedFrom = v.PurchasedFrom;
+            }
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task<IEnumerable<string>> SearchMakes(string? text, CancellationToken _) =>
+        Task.FromResult(Filter(_makes.Select(m => m.Name), text));
+
+    private Task<IEnumerable<string>> SearchModels(string? text, CancellationToken _)
+    {
+        var models = _makes.FirstOrDefault(m => string.Equals(m.Name, _m.Make, StringComparison.OrdinalIgnoreCase))?.Models ?? [];
+        return Task.FromResult(Filter(models, text));
+    }
+
+    private static IEnumerable<string> Filter(IEnumerable<string> values, string? text) =>
+        string.IsNullOrWhiteSpace(text) ? values : values.Where(v => v.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var date = Fmt.ToDateOnly(_m.PurchaseDate);
+            VehicleResponse saved = IsNew
+                ? await VehiclesApi.CreateAsync(new CreateVehicleRequest(_m.Make ?? "", _m.Model ?? "", _m.Year, _m.Variant, _m.RegistrationNo,
+                    _m.FuelType, _m.Transmission, _m.Colour, _m.OdometerKm, _m.PurchasePrice, date, _m.PurchasedFrom))
+                : await VehiclesApi.UpdateAsync(Id!.Value, new UpdateVehicleRequest(_m.Make ?? "", _m.Model ?? "", _m.Year, _m.Variant,
+                    _m.RegistrationNo, _m.FuelType, _m.Transmission, _m.Colour, _m.PurchasePrice, date, _m.PurchasedFrom));
+            Navigation.NavigateTo($"vehicles/{saved.Id}");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class VehicleForm
+    {
+        public string? Make { get; set; }
+
+        public string? Model { get; set; }
+
+        public int Year { get; set; } = DateTime.Today.Year - 5;
+
+        public string? Variant { get; set; }
+
+        public string? RegistrationNo { get; set; }
+
+        public FuelType FuelType { get; set; } = FuelType.Petrol;
+
+        public Transmission Transmission { get; set; } = Transmission.Manual;
+
+        public string? Colour { get; set; }
+
+        public int OdometerKm { get; set; }
+
+        public decimal? PurchasePrice { get; set; }
+
+        public DateTime? PurchaseDate { get; set; }
+
+        public string? PurchasedFrom { get; set; }
+    }
+}

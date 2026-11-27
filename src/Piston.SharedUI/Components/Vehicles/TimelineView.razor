@@ -1,0 +1,99 @@
+@* One chronological history of the car, newest first, with evidence labels. *@
+@inject VehiclesApiClient VehiclesApi
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_entries is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_entries.Count == 0)
+{
+    <MudText Color="Color.Secondary">Nothing recorded yet.</MudText>
+}
+else
+{
+    <MudStack Row Spacing="1" Class="mb-3" Wrap="Wrap.Wrap">
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Verified" Color="Color.Success">Document supported</MudChip>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Edit">Owner entered</MudChip>
+    </MudStack>
+    <MudTimeline TimelinePosition="TimelinePosition.Start">
+        @foreach (var e in _entries)
+        {
+            <MudTimelineItem Color="@(e.IsFlagged ? Color.Warning : KindColor(e.Kind))" Size="Size.Small" Variant="Variant.Filled">
+                <ItemDot><MudIcon Icon="@KindIcon(e.Kind)" Size="Size.Small" /></ItemDot>
+                <ItemContent>
+                    <MudPaper Outlined Class="pa-3">
+                        <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap">
+                            <div>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@Fmt.Date(e.Date)@(e.OdometerKm is { } km ? $" · {Fmt.Km(km)}" : "")</MudText>
+                                <MudText Typo="Typo.subtitle1"><b>@e.Title</b></MudText>
+                                @if (e.Detail is not null)
+                                {
+                                    <MudText Typo="Typo.body2" Color="@(e.IsFlagged ? Color.Warning : Color.Default)">@e.Detail</MudText>
+                                }
+                            </div>
+                            <MudStack AlignItems="AlignItems.End" Spacing="1">
+                                @if (e.Amount is { } amount)
+                                {
+                                    <MudText Typo="Typo.subtitle1">@Fmt.Pkr(amount)</MudText>
+                                }
+                                @if (e.Evidence == EvidenceLevel.DocumentSupported)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Verified">
+                                        @e.DocumentCount document@(e.DocumentCount == 1 ? "" : "s")
+                                    </MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Edit">Owner entered</MudChip>
+                                }
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                </ItemContent>
+            </MudTimelineItem>
+        }
+    </MudTimeline>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid VehicleId { get; set; }
+
+    private IReadOnlyList<TimelineEntryResponse>? _entries;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _entries = await VehiclesApi.GetTimelineAsync(VehicleId);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private static string KindIcon(TimelineEntryKind kind) => kind switch
+    {
+        TimelineEntryKind.Purchase => Icons.Material.Filled.ShoppingCart,
+        TimelineEntryKind.Odometer => Icons.Material.Filled.Speed,
+        TimelineEntryKind.Fuel => Icons.Material.Filled.LocalGasStation,
+        TimelineEntryKind.Service => Icons.Material.Filled.Build,
+        TimelineEntryKind.Expense => Icons.Material.Filled.Payments,
+        TimelineEntryKind.Sale => Icons.Material.Filled.Sell,
+        _ => Icons.Material.Filled.Circle,
+    };
+
+    private static Color KindColor(TimelineEntryKind kind) => kind switch
+    {
+        TimelineEntryKind.Purchase or TimelineEntryKind.Sale => Color.Success,
+        TimelineEntryKind.Fuel => Color.Info,
+        TimelineEntryKind.Service => Color.Primary,
+        TimelineEntryKind.Expense => Color.Secondary,
+        _ => Color.Default,
+    };
+}

@@ -1,0 +1,82 @@
+@page "/vehicles"
+@inject VehiclesApiClient VehiclesApi
+
+<PageTitle>Vehicles · Piston</PageTitle>
+
+<div class="piston-vehicles">
+<MudStack Spacing="4">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h4" HtmlTag="h1">Vehicles</MudText>
+        <MudButton Href="vehicles/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
+            Add vehicle
+        </MudButton>
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_vehicles is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_vehicles.Count == 0)
+    {
+        <MudPaper Outlined Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Outlined.DirectionsCar" Size="Size.Large" Color="Color.Primary" />
+            <MudText Typo="Typo.h6" Class="mt-2">No cars yet</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                Add your first car to start its history: fuel, services, expenses and receipts.
+            </MudText>
+            <MudButton Href="vehicles/new" Variant="Variant.Filled" Color="Color.Primary">Add vehicle</MudButton>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (var v in _vehicles)
+            {
+                <MudItem xs="12" sm="6" lg="4">
+                    <MudCard Outlined Class="piston-vehicle-card">
+                        <a href="@($"vehicles/{v.Id}")" class="piston-card-link" aria-label="@($"Open {v.Year} {v.Make} {v.Model}")">
+                            <VehiclePhoto Url="@v.PhotoUrl" Height="170" />
+                            <MudCardContent>
+                                <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start">
+                                    <div>
+                                        <MudText Typo="Typo.h6">@v.Year @v.Make @v.Model</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                            @(string.Join(" · ", new[] { v.Variant, v.RegistrationNo }.Where(x => !string.IsNullOrWhiteSpace(x))))
+                                        </MudText>
+                                    </div>
+                                    <MudChip T="string" Size="Size.Small" Color="@Fmt.StatusColor(v.Status)">@Fmt.Words(v.Status)</MudChip>
+                                </MudStack>
+                                <MudStack Row Spacing="4" Class="mt-3">
+                                    <MudText Typo="Typo.body2"><MudIcon Icon="@Icons.Material.Outlined.Speed" Size="Size.Small" Class="mr-1" Style="vertical-align:middle" />@Fmt.Km(v.CurrentOdometerKm)</MudText>
+                                    <MudText Typo="Typo.body2"><MudIcon Icon="@Icons.Material.Outlined.LocalGasStation" Size="Size.Small" Class="mr-1" Style="vertical-align:middle" />@Fmt.Words(v.FuelType)</MudText>
+                                </MudStack>
+                            </MudCardContent>
+                        </a>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</MudStack>
+</div>
+
+@code {
+    private IReadOnlyList<VehicleResponse>? _vehicles;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _vehicles = await VehiclesApi.ListAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+}

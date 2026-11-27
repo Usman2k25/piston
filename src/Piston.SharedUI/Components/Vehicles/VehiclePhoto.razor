@@ -1,0 +1,17 @@
+@* The car's photo (a short-lived signed URL) or a neutral placeholder. *@
+@if (string.IsNullOrWhiteSpace(Url))
+{
+    <div class="piston-photo piston-photo-empty" style="height:@(Height)px">
+        <MudIcon Icon="@Icons.Material.Outlined.DirectionsCar" Style="font-size:56px" />
+    </div>
+}
+else
+{
+    <img class="piston-photo" src="@Url" alt="Photo of the car" style="height:@(Height)px" />
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+
+    [Parameter] public int Height { get; set; } = 180;
+}

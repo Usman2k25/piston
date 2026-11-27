@@ -1,0 +1,186 @@
+@* Fuel fills: list, add, edit, delete. Only full-tank fills are used for km/L (full-to-full method). *@
+@inject RecordsApiClient RecordsApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    @if (!ReadOnly)
+    {
+        @if (_form is null)
+        {
+            <div><MudButton OnClick="StartAdd" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Add fuel</MudButton></div>
+        }
+        else
+        {
+            <MudPaper Outlined Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">@(_editingId is null ? "Add fuel" : "Edit fuel")</MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4"><MudDatePicker Label="Date" @bind-Date="_form.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudNumericField T="int" Label="Odometer (km)" @bind-Value="_form.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Litres" @bind-Value="_form.Litres" Min="0" Step="0.5m" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Total price (Rs)" @bind-Value="_form.TotalPrice" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudTextField T="string" Label="Station" @bind-Value="_form.Station" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4" Class="d-flex align-center">
+                        <MudSwitch T="bool" @bind-Value="_form.IsFullTank" Color="Color.Primary" Label="Filled to full" />
+                    </MudItem>
+                </MudGrid>
+                @if (_form.Litres > 0 && _form.TotalPrice > 0)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Rs @Fmt.Number(_form.TotalPrice / _form.Litres, "0.00") per litre</MudText>
+                }
+                <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                    <MudButton OnClick="() => _form = null">Cancel</MudButton>
+                    <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">@(_busy ? "Saving…" : "Save")</MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+    }
+
+    @if (_items is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_items.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No fuel fills yet. Add two full-tank fills to see km/L.</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Hover Elevation="0">
+                <thead><tr><th>Date</th><th>Odometer</th><th>Litres</th><th>Total</th><th>Rs/L</th><th>Fill</th><th>Station</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var f in _items)
+                    {
+                        <tr>
+                            <td>@Fmt.Date(f.Date)</td>
+                            <td>@Fmt.Km(f.OdometerKm)</td>
+                            <td>@Fmt.Number(f.Litres)</td>
+                            <td>@Fmt.Pkr(f.TotalPrice)</td>
+                            <td>@Fmt.Number(f.PricePerLitre, "0.00")</td>
+                            <td>@(f.IsFullTank ? "Full" : "Partial")</td>
+                            <td>@f.Station @if (f.DocumentCount > 0) { <MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" Title="Receipt attached" /> }</td>
+                            <td class="text-nowrap">
+                                @if (!ReadOnly)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(f)" aria-label="Edit" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(f)" aria-label="Delete" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool ReadOnly => Vehicle.Status == VehicleStatus.Sold;
+
+    private IReadOnlyList<FuelEntryResponse>? _items;
+    private FuelForm? _form;
+    private Guid? _editingId;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await RecordsApi.ListFuelAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _items = [];
+        }
+    }
+
+    private void StartAdd()
+    {
+        _editingId = null;
+        _form = new FuelForm { OdometerKm = Vehicle.CurrentOdometerKm };
+    }
+
+    private void StartEdit(FuelEntryResponse f)
+    {
+        _editingId = f.Id;
+        _form = new FuelForm
+        {
+            Date = Fmt.ToDateTime(f.Date), OdometerKm = f.OdometerKm, Litres = f.Litres, TotalPrice = f.TotalPrice,
+            IsFullTank = f.IsFullTank, Station = f.Station,
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            var f = _form!;
+            var request = new FuelEntryRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.OdometerKm, f.Litres, f.TotalPrice, f.IsFullTank, f.Station);
+            if (_editingId is { } id)
+            {
+                await RecordsApi.UpdateFuelAsync(id, request);
+            }
+            else
+            {
+                await RecordsApi.AddFuelAsync(Vehicle.Id, request);
+            }
+
+            Snackbar.Add("Fuel saved.", Severity.Success);
+            _form = null;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(FuelEntryResponse f)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete fuel fill?", $"{Fmt.Date(f.Date)}, {Fmt.Number(f.Litres)} L for {Fmt.Pkr(f.TotalPrice)}.",
+                yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await RecordsApi.DeleteFuelAsync(f.Id);
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private sealed class FuelForm
+    {
+        public DateTime? Date { get; set; } = DateTime.Today;
+
+        public int OdometerKm { get; set; }
+
+        public decimal Litres { get; set; }
+
+        public decimal TotalPrice { get; set; }
+
+        public bool IsFullTank { get; set; } = true;
+
+        public string? Station { get; set; }
+    }
+}

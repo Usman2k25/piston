@@ -1,0 +1,205 @@
+@page "/vehicles/{Id:guid}"
+@using Microsoft.AspNetCore.Components.Forms
+@inject VehiclesApiClient VehiclesApi
+@inject NavigationManager Navigation
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_vehicle is null ? "Vehicle" : $"{_vehicle.Year} {_vehicle.Make} {_vehicle.Model}") · Piston</PageTitle>
+
+@if (_error is not null && _vehicle is null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    <MudButton Href="vehicles" Class="mt-3" StartIcon="@Icons.Material.Filled.ArrowBack">Back to vehicles</MudButton>
+}
+else if (_vehicle is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var v = _vehicle;
+    var readOnly = v.Status == VehicleStatus.Sold;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="vehicles" aria-label="Back to vehicles" />
+                <div>
+                    <MudText Typo="Typo.h4" HtmlTag="h1">@v.Year @v.Make @v.Model @v.Variant</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@(v.RegistrationNo ?? "No registration number") · @Fmt.Km(v.CurrentOdometerKm)</MudText>
+                </div>
+                <MudChip T="string" Color="@Fmt.StatusColor(v.Status)" Class="ml-2">@Fmt.Words(v.Status)</MudChip>
+            </MudStack>
+            <MudStack Row Spacing="1">
+                @if (!readOnly)
+                {
+                    <MudButton Href="@($"vehicles/{v.Id}/edit")" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit">Edit</MudButton>
+                }
+                <MudButton OnClick="DeleteAsync" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete">Delete</MudButton>
+            </MudStack>
+        </MudStack>
+
+        @if (readOnly)
+        {
+            <MudAlert Severity="Severity.Info" Dense>This car has been sold. Its history is read-only.</MudAlert>
+        }
+
+        <MudTabs Outlined Rounded ApplyEffectsToContainer TabPanelsClass="pt-4" @bind-ActivePanelIndex="_tab">
+            <MudTabPanel Text="Overview" Icon="@Icons.Material.Outlined.Info">
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" md="5">
+                        <MudPaper Outlined>
+                            <VehiclePhoto Url="@v.PhotoUrl" Height="220" />
+                            @if (!readOnly)
+                            {
+                                <div class="pa-3">
+                                    <MudButton HtmlTag="label" for="vehicle-photo-input" Variant="Variant.Text" Size="Size.Small"
+                                               StartIcon="@Icons.Material.Outlined.PhotoCamera" Disabled="_uploadingPhoto">
+                                        @(_uploadingPhoto ? "Uploading…" : v.PhotoUrl is null ? "Add photo" : "Change photo")
+                                    </MudButton>
+                                    <InputFile id="vehicle-photo-input" OnChange="UploadPhotoAsync" accept="image/*" hidden />
+                                </div>
+                            }
+                            <MudSimpleTable Dense Elevation="0">
+                                <tbody>
+                                    <tr><td>Fuel</td><td>@Fmt.Words(v.FuelType)</td></tr>
+                                    <tr><td>Transmission</td><td>@Fmt.Words(v.Transmission)</td></tr>
+                                    <tr><td>Colour</td><td>@(v.Colour ?? "—")</td></tr>
+                                    <tr><td>Bought</td><td>@(v.PurchaseDate is { } d ? $"{Fmt.Date(d)} for {Fmt.Pkr(v.PurchasePrice)}" : "—")</td></tr>
+                                    @if (v.PurchasedFrom is not null)
+                                    {
+                                        <tr><td>From</td><td>@v.PurchasedFrom</td></tr>
+                                    }
+                                    @if (v.SaleDate is { } sold)
+                                    {
+                                        <tr><td>Sold</td><td>@Fmt.Date(sold) for @Fmt.Pkr(v.SalePrice)</td></tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                            @if (!readOnly && v.Status != VehicleStatus.Rented)
+                            {
+                                <div class="pa-3">
+                                    <MudSelect T="VehicleStatus" Label="Status" Value="v.Status" ValueChanged="ChangeStatusAsync" Variant="Variant.Outlined" Dense>
+                                        @foreach (var s in ChoosableStatuses)
+                                        {
+                                            <MudSelectItem Value="s">@Fmt.Words(s)</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </div>
+                            }
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="12" md="7">
+                        <MudStack Spacing="3">
+                            <CostSummaryCard VehicleId="v.Id" Version="_version" />
+                            <OdometerPanel Vehicle="v" OnChanged="ReloadAsync" />
+                        </MudStack>
+                    </MudItem>
+                </MudGrid>
+            </MudTabPanel>
+            <MudTabPanel Text="Timeline" Icon="@Icons.Material.Outlined.Timeline">
+                <TimelineView VehicleId="v.Id" />
+            </MudTabPanel>
+            <MudTabPanel Text="Fuel" Icon="@Icons.Material.Outlined.LocalGasStation">
+                <FuelTab Vehicle="v" OnChanged="ReloadAsync" />
+            </MudTabPanel>
+            <MudTabPanel Text="Service" Icon="@Icons.Material.Outlined.Build">
+                <ServiceTab Vehicle="v" OnChanged="ReloadAsync" />
+            </MudTabPanel>
+            <MudTabPanel Text="Expenses" Icon="@Icons.Material.Outlined.Payments">
+                <ExpensesTab Vehicle="v" OnChanged="ReloadAsync" />
+            </MudTabPanel>
+            <MudTabPanel Text="Documents" Icon="@Icons.Material.Outlined.Description">
+                <DocumentsTab Vehicle="v" />
+            </MudTabPanel>
+        </MudTabs>
+    </MudStack>
+}
+
+@code {
+    private static readonly VehicleStatus[] ChoosableStatuses =
+        [VehicleStatus.Owned, VehicleStatus.InPreparation, VehicleStatus.ForSale, VehicleStatus.AvailableForRent];
+
+    [Parameter] public Guid Id { get; set; }
+
+    private VehicleResponse? _vehicle;
+    private string? _error;
+    private int _tab;
+    private int _version;
+    private bool _uploadingPhoto;
+
+    protected override Task OnParametersSetAsync() => ReloadAsync();
+
+    /// <summary>Called after any record change: the odometer, status and cost summary may all have moved.</summary>
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _vehicle = await VehiclesApi.GetAsync(Id);
+            _version++;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private async Task ChangeStatusAsync(VehicleStatus status)
+    {
+        try
+        {
+            _vehicle = await VehiclesApi.ChangeStatusAsync(Id, status);
+            Snackbar.Add($"Status set to {Fmt.Words(status)}.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private async Task UploadPhotoAsync(InputFileChangeEventArgs e)
+    {
+        _uploadingPhoto = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            _vehicle = await VehiclesApi.SetPhotoAsync(Id, new FileUpload(e.File.Name, e.File.ContentType, stream));
+            Snackbar.Add("Photo saved.", Severity.Success);
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("The photo must be smaller than 10 MB.", Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _uploadingPhoto = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            "Delete this car?",
+            "Its whole history (fuel, services, expenses, readings and documents) will be deleted. This cannot be undone.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await VehiclesApi.DeleteAsync(Id);
+            Snackbar.Add("Car deleted.", Severity.Success);
+            Navigation.NavigateTo("vehicles");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+}

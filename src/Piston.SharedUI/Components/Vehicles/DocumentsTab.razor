@@ -1,0 +1,202 @@
+@* Receipts, invoices and photos in private storage. Attaching one to a record makes it "Document supported". *@
+@using Microsoft.AspNetCore.Components.Forms
+@inject VehiclesApiClient VehiclesApi
+@inject DocumentsApiClient DocumentsApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudStack Spacing="3">
+    @if (Vehicle.Status != VehicleStatus.Sold)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Upload a document</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="DocumentType" Label="Type" @bind-Value="_type" Variant="Variant.Outlined">
+                        @foreach (var t in Enum.GetValues<DocumentType>())
+                        {
+                            <MudSelectItem Value="t">@Fmt.Words(t)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="8">
+                    <MudSelect T="string" Label="Attach to" @bind-Value="_attachTo" Variant="Variant.Outlined"
+                               HelperText="Pick the fuel fill, service or expense this receipt proves.">
+                        <MudSelectItem Value="@VehicleOnly">The car in general</MudSelectItem>
+                        @foreach (var r in _records)
+                        {
+                            <MudSelectItem Value="@($"{r.Kind}:{r.RecordId}")">
+                                @Fmt.Date(r.Date) · @r.Kind@(r.Title == r.Kind.ToString() ? "" : $" · {r.Title}") @(r.Amount is { } a ? $"({Fmt.Pkr(a)})" : "")
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+            <MudStack Row AlignItems="AlignItems.Center" Class="mt-3" Spacing="2">
+                <MudButton HtmlTag="label" for="document-input" Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.UploadFile" Disabled="_busy">
+                    @(_busy ? "Uploading…" : "Choose file and upload")
+                </MudButton>
+                <InputFile id="document-input" OnChange="UploadAsync" accept="application/pdf,image/*" hidden />
+                <MudText Typo="Typo.caption" Color="Color.Secondary">PDF or photo, up to 10 MB. Files are private to you.</MudText>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (_documents is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_documents.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No documents yet.</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Hover Elevation="0">
+                <thead><tr><th>File</th><th>Type</th><th>Attached to</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var d in _documents)
+                    {
+                        <tr>
+                            <td>
+                                <MudIcon Icon="@(d.ContentType == "application/pdf" ? Icons.Material.Outlined.PictureAsPdf : Icons.Material.Outlined.Image)" Size="Size.Small" Class="mr-1" Style="vertical-align:middle" />
+                                @d.FileName
+                            </td>
+                            <td>@Fmt.Words(d.DocumentType)</td>
+                            <td>@DescribeLink(d)</td>
+                            <td>@Fmt.Size(d.SizeBytes)</td>
+                            <td>@Fmt.Date(d.UploadedAt)</td>
+                            <td class="text-nowrap">
+                                <MudIconButton Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" OnClick="() => OpenAsync(d)" aria-label="Open" />
+                                @if (Vehicle.Status != VehicleStatus.Sold)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(d)" aria-label="Delete" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    private const string VehicleOnly = "vehicle";
+
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    private IReadOnlyList<DocumentResponse>? _documents;
+    private IReadOnlyList<TimelineEntryResponse> _records = [];
+    private DocumentType _type = DocumentType.Receipt;
+    private string _attachTo = VehicleOnly;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        try
+        {
+            // Records you can attach a document to: the car's fuel, service and expense entries.
+            _records = (await VehiclesApi.GetTimelineAsync(Vehicle.Id))
+                .Where(e => e.RecordId is not null && e.Kind is TimelineEntryKind.Fuel or TimelineEntryKind.Service or TimelineEntryKind.Expense)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _documents = await VehiclesApi.ListDocumentsAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _documents = [];
+        }
+    }
+
+    private string DescribeLink(DocumentResponse d)
+    {
+        if (d.LinkedRecordType is null or LinkedRecordType.Vehicle)
+        {
+            return "The car";
+        }
+
+        var record = _records.FirstOrDefault(r => r.RecordId == d.LinkedRecordId);
+        return record is null ? Fmt.Words(d.LinkedRecordType.Value) : $"{record.Title}, {Fmt.Date(record.Date)}";
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        try
+        {
+            LinkedRecordType? linkType = null;
+            Guid? linkId = null;
+            if (_attachTo != VehicleOnly && _attachTo.Split(':') is [var kind, var id])
+            {
+                linkType = Enum.Parse<LinkedRecordType>(kind);
+                linkId = Guid.Parse(id);
+            }
+
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            await DocumentsApi.UploadAsync(Vehicle.Id, new FileUpload(e.File.Name, e.File.ContentType, stream), _type, linkType, linkId);
+            Snackbar.Add("Document uploaded.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Files must be smaller than 10 MB.", Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Asks the API for a 5-minute signed link and opens it in a new tab.</summary>
+    private async Task OpenAsync(DocumentResponse d)
+    {
+        try
+        {
+            var link = await DocumentsApi.GetDownloadAsync(d.Id);
+            await JS.InvokeVoidAsync("open", link.Url, "_blank", "noopener");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(DocumentResponse d)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete document?", $"{d.FileName} will be removed for good.",
+                yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await DocumentsApi.DeleteAsync(d.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+}

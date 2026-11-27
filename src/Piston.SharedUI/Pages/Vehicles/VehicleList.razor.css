@@ -1,0 +1,14 @@
+.piston-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+::deep .piston-vehicle-card {
+    height: 100%;
+    transition: border-color 0.15s ease;
+}
+
+::deep .piston-vehicle-card:hover {
+    border-color: var(--mud-palette-primary);
+}
