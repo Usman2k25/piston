@@ -1,0 +1,46 @@
+html, body {
+  margin: 0;
+  background: #1C1F23;
+  font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+/* Blazor focuses the page heading after navigation (for screen readers); hide the outline. */
+h1:focus {
+  outline: none;
+}
+
+/* Keeps content below the phone's status bar on devices with a notch. */
+.status-bar-safe-area {
+  display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .status-bar-safe-area {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: env(safe-area-inset-top);
+    background-color: #16181B;
+    width: 100%;
+    z-index: 1;
+  }
+}
+
+#blazor-error-ui {
+  background: #F85149;
+  color: #fff;
+  bottom: 0;
+  display: none;
+  left: 0;
+  padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+  position: fixed;
+  width: 100%;
+  z-index: 2000;
+}
+
+#blazor-error-ui .dismiss {
+  cursor: pointer;
+  position: absolute;
+  right: 0.75rem;
+  top: 0.5rem;
+}

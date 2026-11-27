@@ -1,0 +1,75 @@
+@page "/"
+@inject SystemApiClient SystemApi
+
+<PageTitle>Dashboard · Piston</PageTitle>
+
+<MudStack Spacing="4">
+    <MudText Typo="Typo.h4" HtmlTag="h1">Dashboard</MudText>
+
+    <MudGrid Spacing="3">
+        @foreach (var card in _cards)
+        {
+            <MudItem xs="12" sm="6" lg="3">
+                <MudPaper Outlined Class="pa-4">
+                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">@card.Label</MudText>
+                        <MudIcon Icon="@card.Icon" Color="Color.Primary" />
+                    </MudStack>
+                    <MudText Typo="Typo.h4" Class="mt-2">—</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6">API connection</MudText>
+        @if (_info is not null)
+        {
+            <MudSimpleTable Dense Elevation="0" Class="mt-2">
+                <tbody>
+                    <tr><td>Service</td><td>@_info.Name</td></tr>
+                    <tr><td>Version</td><td>@_info.Version</td></tr>
+                    <tr><td>Environment</td><td>@_info.Environment</td></tr>
+                    <tr><td>Server time (UTC)</td><td>@_info.ServerTimeUtc.ToString("u")</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2">Could not reach the API: @_error</MudAlert>
+        }
+        else
+        {
+            <MudProgressLinear Indeterminate Color="Color.Primary" Class="mt-3" />
+        }
+    </MudPaper>
+
+    <MudText Typo="Typo.body2" Color="Color.Secondary">
+        Summary cards, the records table and charts are filled in during Phases 3–5.
+    </MudText>
+</MudStack>
+
+@code {
+    private readonly (string Label, string Icon)[] _cards =
+    [
+        ("Vehicles", Icons.Material.Outlined.DirectionsCar),
+        ("Spend this month", Icons.Material.Outlined.Payments),
+        ("Rental income", Icons.Material.Outlined.EventAvailable),
+        ("Profit", Icons.Material.Outlined.TrendingUp),
+    ];
+
+    private ApiInfoResponse? _info;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _info = await SystemApi.GetInfoAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or ApiException or TaskCanceledException)
+        {
+            _error = ex.Message;
+        }
+    }
+}

@@ -1,0 +1,32 @@
+@* Shows whether this client can reach the API. Becomes the live SignalR status chip in Phase 5. *@
+@inject SystemApiClient SystemApi
+
+<MudTooltip Text="@_tooltip">
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@_color"
+             Icon="@Icons.Material.Filled.Circle" IconColor="@_color">
+        @_label
+    </MudChip>
+</MudTooltip>
+
+@code {
+    private string _label = "Connecting";
+    private string _tooltip = "Checking the API...";
+    private Color _color = Color.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var info = await SystemApi.GetInfoAsync();
+            _label = "API online";
+            _tooltip = $"{info.Name} {info.Version} ({info.Environment})";
+            _color = Color.Success;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or ApiException or TaskCanceledException)
+        {
+            _label = "API offline";
+            _tooltip = ex.Message;
+            _color = Color.Error;
+        }
+    }
+}

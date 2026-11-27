@@ -1,0 +1,21 @@
+@* Temporary body for screens that are built in later phases. *@
+<MudStack Spacing="4">
+    <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+        <MudIcon Icon="@Icon" Color="Color.Primary" Size="Size.Large" />
+        <MudText Typo="Typo.h4" HtmlTag="h1">@Title</MudText>
+    </MudStack>
+    <MudPaper Outlined Class="pa-6">
+        <MudText Typo="Typo.body1">@Description</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">Arrives in @Phase.</MudText>
+    </MudPaper>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    [Parameter] public string Description { get; set; } = string.Empty;
+
+    [Parameter] public string Phase { get; set; } = "a later phase";
+}
