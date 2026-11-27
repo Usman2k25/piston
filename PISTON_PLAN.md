@@ -335,5 +335,43 @@ Docker Desktop won't install on this Windows 10 build, so Docker is done last, o
 | Render free tier sleeps | Open the URL 1 min before the demo; local API on Windows or Docker on the Mac as backup |
 | Time runs out | Cut order: quotation compare (not planned) → buyer AI → invoice photo (keep PDF) → rental calendar view. Never cut architecture or the 10 mandatory features |
 
-## 9. How to run (filled in during Phase 1)
-Commands for user-secrets, migrations, running API/Web/Mobile, tests go here; Docker commands are in Phase 8.
+## 9. How to run
+
+Requirements: .NET SDK 10 (`global.json`), workloads `maui-windows` + `android`. Run every command
+from the repository root. Local development uses plain HTTP on localhost, so no dev certificate is needed.
+
+**Secrets** (stored under user-secrets ID `piston-api`, never in git):
+```
+dotnet user-secrets list --project src/Piston.Api
+dotnet user-secrets set "ConnectionStrings:Default" "<Supabase session pooler string>" --project src/Piston.Api
+dotnet user-secrets set "Supabase:Url" "<https://xxxx.supabase.co>" --project src/Piston.Api
+dotnet user-secrets set "Supabase:ServiceKey" "<service_role key>" --project src/Piston.Api
+dotnet user-secrets set "Groq:ApiKey" "<groq key>" --project src/Piston.Api
+```
+(`Jwt:Key` and the `piston-test` connection string are added in Phase 2.)
+
+**Build and test**
+```
+dotnet build Piston.sln
+dotnet test Piston.sln
+```
+
+**Run** (each in its own terminal)
+```
+dotnet run --project src/Piston.Api --launch-profile http          # http://localhost:5080/swagger
+dotnet run --project src/Piston.Web --launch-profile http          # http://localhost:5090
+dotnet run --project src/Piston.Mobile -f net10.0-windows10.0.19041.0   # Windows app
+```
+Android: start an emulator from Android Studio, then
+`dotnet build src/Piston.Mobile -t:Run -f net10.0-android` (the emulator reaches the API at `http://10.0.2.2:5080`).
+
+**Serve the PWA from the API** (what the Docker image does):
+```
+dotnet publish src/Piston.Web -c Release -o publish/web
+Copy-Item publish/web/wwwroot/* src/Piston.Api/wwwroot -Recurse -Force
+dotnet run --project src/Piston.Api --launch-profile http          # http://localhost:5080 = PWA
+```
+Afterwards empty `src/Piston.Api/wwwroot` again (keep `.gitkeep`) and rebuild the API; its
+contents are git-ignored.
+
+Migrations (Phase 2) and Docker (Phase 8) commands are added in those phases.
