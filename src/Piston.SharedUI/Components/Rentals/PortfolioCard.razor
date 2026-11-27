@@ -1,0 +1,46 @@
+@* All cars as one reseller portfolio. Hidden when the owner has no cars. *@
+@inject ResellingApiClient ResellingApi
+
+@if (_portfolio is { Vehicles: > 0 } p)
+{
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-2">Portfolio</MudText>
+        <MudGrid Spacing="2">
+            @Stat("Cars", $"{p.Vehicles}", $"{p.InStock} in stock · {p.Rented} rented · {p.Sold} sold")
+            @Stat("Total invested", Fmt.Pkr(p.TotalInvested), "purchase prices + running costs")
+            @Stat("Stock value at cost", Fmt.Pkr(p.StockValueAtCost), "money tied up in unsold cars")
+            @Stat("Rental income", Fmt.Pkr(p.RentalIncome), "rent + extras − refunded rent")
+            @Stat("Sales", Fmt.Pkr(p.SalesRevenue), $"{p.Sold} car{(p.Sold == 1 ? string.Empty : "s")} sold")
+            <MudItem xs="6" md="2">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Realised profit</MudText>
+                <MudText Typo="Typo.h5" Color="@(p.RealisedProfit >= 0 ? Color.Success : Color.Error)">@Fmt.Signed(p.RealisedProfit)</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">sold cars only</MudText>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+}
+
+@code {
+    private PortfolioResponse? _portfolio;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _portfolio = await ResellingApi.GetPortfolioAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _portfolio = null; // the vehicle list shows its own error; the card just stays hidden
+        }
+    }
+
+    private static RenderFragment Stat(string label, string value, string hint) => __builder =>
+    {
+        <MudItem xs="6" md="2">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@label</MudText>
+            <MudText Typo="Typo.h5">@value</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@hint</MudText>
+        </MudItem>
+    };
+}

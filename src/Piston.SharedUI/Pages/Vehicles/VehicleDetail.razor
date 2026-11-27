@@ -92,6 +92,7 @@ else
                     <MudItem xs="12" md="7">
                         <MudStack Spacing="3">
                             <CostSummaryCard VehicleId="v.Id" Version="_version" />
+                            <ProfitCard Vehicle="v" Version="_version" OnSold="ReloadAsync" />
                             <OdometerPanel Vehicle="v" OnChanged="ReloadAsync" />
                         </MudStack>
                     </MudItem>
@@ -112,6 +113,12 @@ else
             <MudTabPanel Text="Documents" Icon="@Icons.Material.Outlined.Description">
                 <DocumentsTab Vehicle="v" />
             </MudTabPanel>
+            <MudTabPanel Text="Rentals" Icon="@Icons.Material.Outlined.EventAvailable">
+                <VehicleRentalsTab Vehicle="v" />
+            </MudTabPanel>
+            <MudTabPanel Text="Passport" Icon="@Icons.Material.Outlined.QrCode2">
+                <VehiclePassportsTab Vehicle="v" />
+            </MudTabPanel>
         </MudTabs>
     </MudStack>
 }
@@ -121,6 +128,16 @@ else
         [VehicleStatus.Owned, VehicleStatus.InPreparation, VehicleStatus.ForSale, VehicleStatus.AvailableForRent];
 
     [Parameter] public Guid Id { get; set; }
+
+    /// <summary>Optional starting tab, e.g. ?tab=passport from the Passports page.</summary>
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    protected override void OnInitialized() => _tab = Tab switch
+    {
+        "rentals" => 6,
+        "passport" => 7,
+        _ => 0,
+    };
 
     private VehicleResponse? _vehicle;
     private string? _error;

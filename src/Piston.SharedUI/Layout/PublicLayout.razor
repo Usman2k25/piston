@@ -1,0 +1,27 @@
+@* Layout for pages anyone can open without signing in (the buyer's passport view). No navigation, no account menu. *@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0">
+        <div class="piston-brand">
+            <span class="piston-brand-mark" aria-hidden="true"></span>
+            <MudText Typo="Typo.h6" Class="piston-brand-text">Piston</MudText>
+        </div>
+        <MudSpacer />
+        <MudText Typo="Typo.caption" Color="Color.Inherit">Vehicle passport</MudText>
+    </MudAppBar>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private readonly MudTheme _theme = PistonTheme.Create();
+}

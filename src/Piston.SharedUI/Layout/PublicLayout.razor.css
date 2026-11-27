@@ -1,0 +1,31 @@
+/* Same brand mark as MainLayout (scoped CSS is per component). */
+.piston-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 8px;
+}
+
+/* A simple piston silhouette: crown + rings + rod. */
+.piston-brand-mark {
+  position: relative;
+  width: 18px;
+  height: 22px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(#F26B1D 0 55%, transparent 55% 62%, #F26B1D 62% 70%, transparent 70% 76%, #F26B1D 76% 84%, transparent 84%);
+}
+
+.piston-brand-mark::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  width: 4px;
+  height: 8px;
+  background: #F26B1D;
+}
+
+::deep .piston-brand-text {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}

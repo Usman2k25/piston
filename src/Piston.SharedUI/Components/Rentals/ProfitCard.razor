@@ -1,0 +1,128 @@
+@* Reseller view of one car: bought for, spent, earned on rent, sold for, profit. Plus the sale form. *@
+@inject ResellingApiClient ResellingApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudPaper Outlined Class="pa-4">
+    <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.h6">@(Vehicle.Status == VehicleStatus.Sold ? "Profit" : "Investment so far")</MudText>
+        @if (Vehicle.Status != VehicleStatus.Sold && _form is null)
+        {
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Sell"
+                       Disabled="Vehicle.Status == VehicleStatus.Rented" OnClick="StartSale">Record sale</MudButton>
+        }
+    </MudStack>
+
+    @if (_form is not null)
+    {
+        <MudGrid Spacing="2" Class="mt-2">
+            <MudItem xs="12" sm="4"><MudNumericField T="decimal" Label="Sale price (Rs)" @bind-Value="_form.Price" Min="0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="4"><MudDatePicker Label="Sale date" @bind-Date="_form.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="4"><MudTextField T="string" Label="Sold to" @bind-Value="_form.SoldTo" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+        <MudAlert Severity="Severity.Warning" Dense Class="mt-2">After the sale the car's history becomes read-only.</MudAlert>
+        <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+            <MudButton OnClick="() => _form = null">Cancel</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveSaleAsync" Disabled="_busy">@(_busy ? "Saving…" : "Mark as sold")</MudButton>
+        </MudStack>
+    }
+
+    @if (_profit is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" Class="mt-3" />
+    }
+    else
+    {
+        var p = _profit;
+        <MudSimpleTable Dense Elevation="0" Class="mt-2">
+            <tbody>
+                <tr><td>Purchase price</td><td class="text-right">@(p.HasPurchasePrice ? Fmt.Pkr(p.PurchasePrice) : "not recorded")</td></tr>
+                <tr><td>Running costs</td><td class="text-right">@Fmt.Pkr(p.RunningCost)</td></tr>
+                <tr><td><b>Invested</b></td><td class="text-right"><b>@Fmt.Pkr(p.Invested)</b></td></tr>
+                <tr><td>Rental income</td><td class="text-right">@Fmt.Pkr(p.RentalIncome)</td></tr>
+                <tr><td>Sale price</td><td class="text-right">@(p.SalePrice is null ? "—" : Fmt.Pkr(p.SalePrice))</td></tr>
+                <tr>
+                    <td><b>@(p.IsRealised ? "Profit" : "Position (not sold yet)")</b></td>
+                    <td class="text-right">
+                        <MudText Typo="Typo.h6" Color="@(p.Profit >= 0 ? Color.Success : Color.Error)">@Fmt.Signed(p.Profit)</MudText>
+                    </td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+        @if (!p.HasPurchasePrice)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Add the purchase price in Edit for a meaningful profit.</MudText>
+        }
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Profit = sale price + rental income − purchase price − running costs.</MudText>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    [Parameter] public int Version { get; set; }
+
+    /// <summary>Raised after the sale, with the updated car.</summary>
+    [Parameter] public EventCallback OnSold { get; set; }
+
+    private VehicleProfitResponse? _profit;
+    private SaleForm? _form;
+    private bool _busy;
+    private int _loadedVersion = -1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedVersion == Version)
+        {
+            return;
+        }
+
+        _loadedVersion = Version;
+        try
+        {
+            _profit = await ResellingApi.GetProfitAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private void StartSale() => _form = new SaleForm();
+
+    private async Task SaveSaleAsync()
+    {
+        var f = _form!;
+        if (await Dialogs.ShowMessageBoxAsync("Mark as sold?", $"Sold for {Fmt.Pkr(f.Price)}. The car's records can no longer be changed afterwards.",
+                yesText: "Mark as sold", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await ResellingApi.RecordSaleAsync(Vehicle.Id, new RecordSaleRequest(f.Price, Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.SoldTo));
+            Snackbar.Add("Sale recorded.", Severity.Success);
+            _form = null;
+            await OnSold.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class SaleForm
+    {
+        public decimal Price { get; set; }
+
+        public DateTime? Date { get; set; } = DateTime.Today;
+
+        public string? SoldTo { get; set; }
+    }
+}

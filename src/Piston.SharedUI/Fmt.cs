@@ -21,6 +21,13 @@ public static partial class Fmt
 
     public static string Date(DateTimeOffset moment) => moment.ToLocalTime().ToString("d MMM yyyy, HH:mm", Numbers);
 
+    /// <summary>
+    /// Expiry moments are stored as "the first moment after the last valid day" (midnight, Pakistan time).
+    /// People think in last days, so show the day before that midnight.
+    /// </summary>
+    public static string LastDay(DateTimeOffset expiresAt) =>
+        DateOnly.FromDateTime(expiresAt.AddMinutes(-1).ToOffset(TimeSpan.FromHours(5)).DateTime).ToString("d MMM yyyy", Numbers);
+
     public static string Month(int year, int month) => new DateOnly(year, month, 1).ToString("MMM yyyy", Numbers);
 
     public static string Size(long bytes) => bytes < 1024 * 1024
@@ -51,6 +58,37 @@ public static partial class Fmt
         VehicleStatus.Sold => Color.Dark,
         _ => Color.Default,
     };
+
+    public static Color BookingColor(Contracts.Rentals.BookingStatus status) => status switch
+    {
+        Contracts.Rentals.BookingStatus.Requested => Color.Warning,
+        Contracts.Rentals.BookingStatus.Confirmed => Color.Info,
+        Contracts.Rentals.BookingStatus.CheckedOut => Color.Primary,
+        Contracts.Rentals.BookingStatus.Returned => Color.Tertiary,
+        Contracts.Rentals.BookingStatus.Closed => Color.Success,
+        _ => Color.Default,
+    };
+
+    /// <summary>A bar colour for the rental calendar (CSS variable of the theme).</summary>
+    public static string BookingCss(Contracts.Rentals.BookingStatus status) => status switch
+    {
+        Contracts.Rentals.BookingStatus.Requested => "var(--mud-palette-warning)",
+        Contracts.Rentals.BookingStatus.Confirmed => "var(--mud-palette-info)",
+        Contracts.Rentals.BookingStatus.CheckedOut => "var(--mud-palette-primary)",
+        Contracts.Rentals.BookingStatus.Returned => "var(--mud-palette-tertiary)",
+        Contracts.Rentals.BookingStatus.Closed => "var(--mud-palette-success)",
+        _ => "var(--mud-palette-lines-default)",
+    };
+
+    public static Color PassportColor(Contracts.Passports.PassportState state) => state switch
+    {
+        Contracts.Passports.PassportState.Active => Color.Success,
+        Contracts.Passports.PassportState.Expired => Color.Warning,
+        _ => Color.Default,
+    };
+
+    /// <summary>A signed amount for profit and loss: "Rs 12,000" or "− Rs 12,000".</summary>
+    public static string Signed(decimal amount) => amount < 0 ? "− " + Pkr(-amount) : Pkr(amount);
 
     /// <summary>A message for a failed call: the API's own title plus any field errors.</summary>
     public static string Error(Exception ex) => ex switch

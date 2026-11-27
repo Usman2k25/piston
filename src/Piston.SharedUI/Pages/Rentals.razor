@@ -1,6 +1,116 @@
 @page "/rentals"
+@inject BookingsApiClient BookingsApi
+@inject VehiclesApiClient VehiclesApi
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 
 <PageTitle>Rentals · Piston</PageTitle>
 
-<PagePlaceholder Title="Rentals" Icon="@Icons.Material.Outlined.EventAvailable" Phase="Phase 4"
-                 Description="Bookings from request to return, the availability calendar, check-out, payments and agreements." />
+<MudStack Spacing="3">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h4" HtmlTag="h1">Rentals</MudText>
+        <MudStack Row>
+            <MudButton Href="customers" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.People">Customers</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _showForm = !_showForm">New booking</MudButton>
+        </MudStack>
+    </MudStack>
+
+    @if (_showForm)
+    {
+        <BookingForm OnCreated="OpenBooking" OnCancel="() => _showForm = false" />
+    }
+
+    @if (_income is { } income)
+    {
+        <MudGrid Spacing="2">
+            @Stat("Out on rent now", $"{_vehicles?.Count(v => v.Status == VehicleStatus.Rented) ?? 0}", "cars checked out")
+            @Stat("Waiting for confirmation", $"{income.Requested}", "requested bookings")
+            @Stat($"Rental income {Fmt.Month(_month.Year, _month.Month)}", Fmt.Pkr(income.Month), "payments on bookings starting this month")
+            @Stat("Still to collect", Fmt.Pkr(income.Due), "balance due on open bookings")
+        </MudGrid>
+    }
+
+    <RentalCalendar Month="_month" MonthChanged="ChangeMonthAsync" Vehicles="_vehicles" Bookings="_monthBookings" />
+
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h6">All bookings</MudText>
+        <MudChipSet T="string" @bind-SelectedValue="_filter" SelectionMode="SelectionMode.SingleSelection" CheckMark>
+            <MudChip T="string" Value="@("open")" Text="Open" />
+            <MudChip T="string" Value="@("all")" Text="All" />
+            <MudChip T="string" Value="@("done")" Text="Closed / cancelled" />
+        </MudChipSet>
+    </MudStack>
+    <BookingTable Bookings="Filtered" />
+</MudStack>
+
+@code {
+    private DateOnly _month = new(Fmt.Today.Year, Fmt.Today.Month, 1);
+    private IReadOnlyList<VehicleResponse>? _vehicles;
+    private IReadOnlyList<BookingResponse>? _monthBookings;
+    private IReadOnlyList<BookingResponse>? _all;
+    private (int Requested, decimal Month, decimal Due)? _income;
+    private bool _showForm;
+    private string? _filter = "open";
+
+    private IReadOnlyList<BookingResponse>? Filtered => _all?.Where(b => _filter switch
+    {
+        "open" => b.Status is not (BookingStatus.Closed or BookingStatus.Cancelled),
+        "done" => b.Status is BookingStatus.Closed or BookingStatus.Cancelled,
+        _ => true,
+    }).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _vehicles = (await VehiclesApi.ListAsync()).Where(v => v.Status != VehicleStatus.Sold).ToList();
+            _all = await BookingsApi.ListAsync();
+            await LoadMonthAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _vehicles ??= [];
+            _all ??= [];
+            _monthBookings ??= [];
+        }
+    }
+
+    private void OpenBooking(BookingResponse booking) => Navigation.NavigateTo($"rentals/{booking.Id}");
+
+    private async Task ChangeMonthAsync(DateOnly month)
+    {
+        _month = month;
+        _monthBookings = null;
+        try
+        {
+            await LoadMonthAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _monthBookings = [];
+        }
+    }
+
+    private async Task LoadMonthAsync()
+    {
+        _monthBookings = await BookingsApi.ListAsync(from: _month, to: _month.AddMonths(1));
+        var all = _all ?? [];
+        _income = (
+            all.Count(b => b.Status == BookingStatus.Requested),
+            _monthBookings.Where(b => b.StartDate >= _month).Sum(b => b.Income),
+            all.Where(b => b.Status is not (BookingStatus.Cancelled or BookingStatus.Closed or BookingStatus.Requested)).Sum(b => Math.Max(0, b.BalanceDue)));
+    }
+
+    private static RenderFragment Stat(string label, string value, string hint) => __builder =>
+    {
+        <MudItem xs="6" md="3">
+            <MudPaper Outlined Class="pa-3">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@label</MudText>
+                <MudText Typo="Typo.h5">@value</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@hint</MudText>
+            </MudPaper>
+        </MudItem>
+    };
+}

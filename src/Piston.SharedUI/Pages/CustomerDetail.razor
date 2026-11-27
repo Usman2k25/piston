@@ -1,0 +1,57 @@
+@page "/customers/{Id:guid}"
+@inject CustomersApiClient CustomersApi
+
+<PageTitle>Customer · Piston</PageTitle>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    <MudButton Href="customers" Class="mt-3" StartIcon="@Icons.Material.Filled.ArrowBack">Back to customers</MudButton>
+}
+else if (_detail is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var c = _detail.Customer;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="customers" aria-label="Back to customers" />
+            <div>
+                <MudText Typo="Typo.h4" HtmlTag="h1">@c.FullName</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@c.Phone · CNIC @(c.Cnic ?? "—") · Licence @(c.LicenceNo ?? "—")</MudText>
+            </div>
+        </MudStack>
+        @if (c.Notes is not null)
+        {
+            <MudAlert Severity="Severity.Normal" Dense>@c.Notes</MudAlert>
+        }
+        <MudGrid Spacing="2">
+            <MudItem xs="6" md="3"><MudPaper Outlined Class="pa-3"><MudText Typo="Typo.caption" Color="Color.Secondary">Bookings</MudText><MudText Typo="Typo.h5">@_detail.Bookings.Count</MudText></MudPaper></MudItem>
+            <MudItem xs="6" md="3"><MudPaper Outlined Class="pa-3"><MudText Typo="Typo.caption" Color="Color.Secondary">Paid (rent + extras)</MudText><MudText Typo="Typo.h5">@Fmt.Pkr(_detail.TotalPaid)</MudText></MudPaper></MudItem>
+            <MudItem xs="6" md="3"><MudPaper Outlined Class="pa-3"><MudText Typo="Typo.caption" Color="Color.Secondary">Owes</MudText><MudText Typo="Typo.h5" Color="@(_detail.BalanceDue > 0 ? Color.Warning : Color.Default)">@Fmt.Pkr(_detail.BalanceDue)</MudText></MudPaper></MudItem>
+        </MudGrid>
+        <MudText Typo="Typo.h6">Bookings</MudText>
+        <BookingTable Bookings="_detail.Bookings" />
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private CustomerDetailResponse? _detail;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _detail = await CustomersApi.GetAsync(Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+}

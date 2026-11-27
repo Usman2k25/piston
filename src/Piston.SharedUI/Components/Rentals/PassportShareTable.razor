@@ -1,0 +1,59 @@
+@* Passport shares with their state; active ones can be revoked. *@
+
+@if (Shares is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (Shares.Count == 0)
+{
+    <MudText Color="Color.Secondary">No passport links yet.</MudText>
+}
+else
+{
+    <MudPaper Outlined Style="overflow-x:auto">
+        <MudSimpleTable Dense Elevation="0">
+            <thead>
+                <tr>
+                    @if (ShowVehicle)
+                    {
+                        <th>Car</th>
+                    }
+                    <th>Created</th>
+                    <th>Valid until</th>
+                    <th>Shares</th>
+                    <th>State</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Shares)
+                {
+                    <tr>
+                        @if (ShowVehicle)
+                        {
+                            <td><MudLink Href="@($"vehicles/{s.VehicleId}")">@s.VehicleName</MudLink></td>
+                        }
+                        <td class="text-nowrap">@Fmt.Date(s.CreatedAt)</td>
+                        <td class="text-nowrap">@(s.ExpiresAt is { } e ? Fmt.LastDay(e) : "until revoked")</td>
+                        <td><MudText Typo="Typo.caption">@string.Join(", ", s.Sections.Select(Fmt.Words))@(s.DocumentIds.Count > 0 ? $" ({s.DocumentIds.Count} docs)" : string.Empty)</MudText></td>
+                        <td><MudChip T="string" Size="Size.Small" Color="@Fmt.PassportColor(s.State)">@s.State</MudChip></td>
+                        <td>
+                            @if (s.State == PassportState.Active && OnRevoke.HasDelegate)
+                            {
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => OnRevoke.InvokeAsync(s)">Revoke</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<PassportShareResponse>? Shares { get; set; }
+
+    [Parameter] public bool ShowVehicle { get; set; } = true;
+
+    [Parameter] public EventCallback<PassportShareResponse> OnRevoke { get; set; }
+}

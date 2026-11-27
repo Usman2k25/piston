@@ -1,0 +1,109 @@
+@* A car's rental settings and its bookings. *@
+@inject BookingsApiClient BookingsApi
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Rental settings</MudText>
+            @if (_settings is null)
+            {
+                <MudProgressLinear Indeterminate Color="Color.Primary" />
+            }
+            else
+            {
+                <MudStack Spacing="2">
+                    <MudNumericField T="decimal" Label="Daily rate (Rs)" @bind-Value="_settings.DailyRate" Min="0" Variant="Variant.Outlined" Disabled="ReadOnly" />
+                    <MudNumericField T="decimal" Label="Security deposit (Rs)" @bind-Value="_settings.Deposit" Min="0" Variant="Variant.Outlined" Disabled="ReadOnly" />
+                    <MudNumericField T="int" Label="Minimum days" @bind-Value="_settings.MinDays" Min="1" Max="90" Variant="Variant.Outlined" Disabled="ReadOnly" />
+                    <MudTextField T="string" Label="Terms (printed on the agreement)" @bind-Value="_settings.Terms" Lines="4" Variant="Variant.Outlined" Disabled="ReadOnly" />
+                    <MudSwitch T="bool" @bind-Value="_settings.IsActive" Color="Color.Primary" Label="Available for rent" Disabled="ReadOnly" />
+                    @if (!ReadOnly)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveSettingsAsync" Disabled="_busy">@(_busy ? "Saving…" : "Save settings")</MudButton>
+                    }
+                </MudStack>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="8">
+        <MudStack Spacing="3">
+            @if (!ReadOnly)
+            {
+                @if (_showForm)
+                {
+                    <BookingForm VehicleId="Vehicle.Id" OnCreated="OpenBooking" OnCancel="() => _showForm = false" />
+                }
+                else
+                {
+                    <div><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _showForm = true">New booking</MudButton></div>
+                }
+            }
+            <BookingTable Bookings="_bookings" ShowVehicle="false" />
+        </MudStack>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    private bool ReadOnly => Vehicle.Status == VehicleStatus.Sold;
+
+    private SettingsForm? _settings;
+    private IReadOnlyList<BookingResponse>? _bookings;
+    private bool _showForm;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var s = await BookingsApi.GetSettingsAsync(Vehicle.Id);
+            _settings = s is null
+                ? new SettingsForm()
+                : new SettingsForm { DailyRate = s.DailyRate, Deposit = s.Deposit, MinDays = s.MinDays, Terms = s.Terms, IsActive = s.IsActive };
+            _bookings = await BookingsApi.ListAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _settings ??= new SettingsForm();
+            _bookings = [];
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        _busy = true;
+        try
+        {
+            var f = _settings!;
+            await BookingsApi.SetSettingsAsync(Vehicle.Id, new RentalSettingsRequest(f.DailyRate, f.Deposit, f.MinDays, f.Terms, f.IsActive));
+            Snackbar.Add("Rental settings saved.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void OpenBooking(BookingResponse booking) => Navigation.NavigateTo($"rentals/{booking.Id}");
+
+    private sealed class SettingsForm
+    {
+        public decimal DailyRate { get; set; } = 8_000;
+
+        public decimal Deposit { get; set; } = 20_000;
+
+        public int MinDays { get; set; } = 1;
+
+        public string? Terms { get; set; }
+
+        public bool IsActive { get; set; } = true;
+    }
+}

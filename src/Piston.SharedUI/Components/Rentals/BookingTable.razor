@@ -1,0 +1,54 @@
+@* List of bookings; a row opens the booking. *@
+
+@if (Bookings is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (Bookings.Count == 0)
+{
+    <MudText Color="Color.Secondary">No bookings yet.</MudText>
+}
+else
+{
+    <MudPaper Outlined Style="overflow-x:auto">
+        <MudSimpleTable Dense Hover Elevation="0">
+            <thead>
+                <tr>
+                    <th>Dates</th>
+                    @if (ShowVehicle)
+                    {
+                        <th>Car</th>
+                    }
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th class="text-right">Total</th>
+                    <th class="text-right">Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Bookings)
+                {
+                    <tr style="cursor:pointer" @onclick="@(() => Navigation.NavigateTo($"rentals/{b.Id}"))">
+                        <td class="text-nowrap">@Fmt.Date(b.StartDate) → @Fmt.Date(b.EndDate) <MudText Typo="Typo.caption" Color="Color.Secondary">(@b.Days d)</MudText></td>
+                        @if (ShowVehicle)
+                        {
+                            <td>@b.VehicleName</td>
+                        }
+                        <td>@b.CustomerName</td>
+                        <td><MudChip T="string" Size="Size.Small" Color="@Fmt.BookingColor(b.Status)">@Fmt.Words(b.Status)</MudChip></td>
+                        <td class="text-right">@Fmt.Pkr(b.TotalAmount)</td>
+                        <td class="text-right">@(b.Status == BookingStatus.Cancelled ? "—" : Fmt.Pkr(Math.Max(0, b.BalanceDue)))</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<BookingResponse>? Bookings { get; set; }
+
+    [Parameter] public bool ShowVehicle { get; set; } = true;
+}

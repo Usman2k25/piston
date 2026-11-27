@@ -1,6 +1,74 @@
 @page "/passports"
+@inject PassportsApiClient PassportsApi
+@inject VehiclesApiClient VehiclesApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
 <PageTitle>Passports · Piston</PageTitle>
 
-<PagePlaceholder Title="Passports" Icon="@Icons.Material.Outlined.QrCode2" Phase="Phase 4"
-                 Description="Shareable read-only vehicle histories with a QR code, expiry and revoke." />
+<MudStack Spacing="3">
+    <MudText Typo="Typo.h4" HtmlTag="h1">Passports</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">
+        Read-only histories for buyers, opened by link or QR code. Create one from a car's Passport tab; revoke any link here at any time.
+    </MudText>
+
+    @if (_vehicles is { Count: > 0 })
+    {
+        <MudStack Row Spacing="1" Wrap="Wrap.Wrap">
+            @foreach (var v in _vehicles)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.QrCode2" Href="@($"vehicles/{v.Id}?tab=passport")">
+                    @v.Year @v.Make @v.Model
+                </MudButton>
+            }
+        </MudStack>
+    }
+
+    <MudChipSet T="string" @bind-SelectedValue="_filter" SelectionMode="SelectionMode.SingleSelection" CheckMark>
+        <MudChip T="string" Value="@("active")" Text="Active" />
+        <MudChip T="string" Value="@("all")" Text="All" />
+    </MudChipSet>
+    <PassportShareTable Shares="Filtered" OnRevoke="RevokeAsync" />
+</MudStack>
+
+@code {
+    private IReadOnlyList<PassportShareResponse>? _shares;
+    private IReadOnlyList<VehicleResponse>? _vehicles;
+    private string? _filter = "active";
+
+    private IReadOnlyList<PassportShareResponse>? Filtered =>
+        _filter == "active" ? _shares?.Where(s => s.State == PassportState.Active).ToList() : _shares;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _shares = await PassportsApi.ListAsync();
+            _vehicles = await VehiclesApi.ListAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _shares ??= [];
+        }
+    }
+
+    private async Task RevokeAsync(PassportShareResponse share)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Revoke this link?", $"The passport of the {share.VehicleName} will stop working immediately.",
+                yesText: "Revoke", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await PassportsApi.RevokeAsync(share.Id);
+            _shares = await PassportsApi.ListAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+}

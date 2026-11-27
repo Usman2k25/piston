@@ -1,6 +1,176 @@
 @page "/customers"
+@inject CustomersApiClient CustomersApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
 <PageTitle>Customers · Piston</PageTitle>
 
-<PagePlaceholder Title="Customers" Icon="@Icons.Material.Outlined.People" Phase="Phase 4"
-                 Description="People you rent to: contact details, licence numbers and their booking history." />
+<MudStack Spacing="3">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h4" HtmlTag="h1">Customers</MudText>
+        @if (_form is null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartAdd">Add customer</MudButton>
+        }
+    </MudStack>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">People you rent to. CNIC and phone stay private: they appear only on rental agreements, never on a passport.</MudText>
+
+    @if (_form is { } f)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">@(_editingId is null ? "Add customer" : "Edit customer")</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Full name" @bind-Value="f.FullName" Variant="Variant.Outlined" Required /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Phone" @bind-Value="f.Phone" Variant="Variant.Outlined" Required Placeholder="0300-1234567" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="CNIC" @bind-Value="f.Cnic" Variant="Variant.Outlined" Placeholder="35202-1234567-1" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Driving licence number" @bind-Value="f.LicenceNo" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12"><MudTextField T="string" Label="Notes" @bind-Value="f.Notes" Lines="2" Variant="Variant.Outlined" /></MudItem>
+            </MudGrid>
+            <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                <MudButton OnClick="() => _form = null">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">@(_busy ? "Saving…" : "Save")</MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (_items is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_items.Count == 0)
+    {
+        <MudPaper Outlined Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Large" Color="Color.Primary" />
+            <MudText Typo="Typo.h6" Class="mt-2">No customers yet</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Add a renter before creating their first booking.</MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudTextField T="string" @bind-Value="_search" Placeholder="Search name, phone or CNIC" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Immediate Clearable />
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Hover Elevation="0">
+                <thead><tr><th>Name</th><th>Phone</th><th>CNIC</th><th>Licence</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in Filtered)
+                    {
+                        <tr>
+                            <td><MudLink Href="@($"customers/{c.Id}")">@c.FullName</MudLink></td>
+                            <td>@c.Phone</td>
+                            <td>@(c.Cnic ?? "—")</td>
+                            <td>@(c.LicenceNo ?? "—")</td>
+                            <td class="text-nowrap">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(c)" aria-label="Edit" />
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(c)" aria-label="Delete" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    private IReadOnlyList<CustomerResponse>? _items;
+    private CustomerForm? _form;
+    private Guid? _editingId;
+    private bool _busy;
+    private string? _search;
+
+    private IEnumerable<CustomerResponse> Filtered => string.IsNullOrWhiteSpace(_search)
+        ? _items!
+        : _items!.Where(c => c.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                             || c.Phone.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                             || (c.Cnic?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await CustomersApi.ListAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _items = [];
+        }
+    }
+
+    private void StartAdd()
+    {
+        _editingId = null;
+        _form = new CustomerForm();
+    }
+
+    private void StartEdit(CustomerResponse c)
+    {
+        _editingId = c.Id;
+        _form = new CustomerForm { FullName = c.FullName, Phone = c.Phone, Cnic = c.Cnic, LicenceNo = c.LicenceNo, Notes = c.Notes };
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            var f = _form!;
+            var request = new CustomerRequest(f.FullName ?? string.Empty, f.Phone ?? string.Empty, f.Cnic, f.LicenceNo, f.Notes);
+            if (_editingId is { } id)
+            {
+                await CustomersApi.UpdateAsync(id, request);
+            }
+            else
+            {
+                await CustomersApi.CreateAsync(request);
+            }
+
+            Snackbar.Add("Customer saved.", Severity.Success);
+            _form = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(CustomerResponse c)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete customer?", $"{c.FullName} will be removed. Customers with bookings are kept.",
+                yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await CustomersApi.DeleteAsync(c.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private sealed class CustomerForm
+    {
+        public string? FullName { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? Cnic { get; set; }
+
+        public string? LicenceNo { get; set; }
+
+        public string? Notes { get; set; }
+    }
+}

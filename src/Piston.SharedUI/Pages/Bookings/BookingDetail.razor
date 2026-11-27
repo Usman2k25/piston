@@ -1,0 +1,445 @@
+@page "/rentals/{Id:guid}"
+@inject BookingsApiClient BookingsApi
+@inject VehiclesApiClient VehiclesApi
+@inject DocumentsApiClient DocumentsApi
+@inject IDialogService Dialogs
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<PageTitle>Booking · Piston</PageTitle>
+
+@if (_error is not null && _b is null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    <MudButton Href="rentals" Class="mt-3" StartIcon="@Icons.Material.Filled.ArrowBack">Back to rentals</MudButton>
+}
+else if (_b is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var b = _b;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="rentals" aria-label="Back to rentals" />
+                <div>
+                    <MudText Typo="Typo.h4" HtmlTag="h1">@b.CustomerName</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        <MudLink Href="@($"vehicles/{b.VehicleId}")">@b.VehicleName</MudLink> @b.RegistrationNo ·
+                        @Fmt.Date(b.StartDate) → @Fmt.Date(b.EndDate) (@b.Days day@(b.Days == 1 ? "" : "s"))
+                    </MudText>
+                </div>
+                <MudChip T="string" Color="@Fmt.BookingColor(b.Status)" Class="ml-2">@Fmt.Words(b.Status)</MudChip>
+            </MudStack>
+            <MudStack Row Spacing="1" Wrap="Wrap.Wrap">
+                @switch (b.Status)
+                {
+                    case BookingStatus.Requested:
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => StepAsync(BookingsApi.ConfirmAsync, "Booking confirmed: the car is held for these days."))" Disabled="_busy">Confirm</MudButton>
+                        break;
+                    case BookingStatus.Confirmed:
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="StartCheckOut" Disabled="_busy">Check out</MudButton>
+                        break;
+                    case BookingStatus.CheckedOut:
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="StartReturn" Disabled="_busy">Return</MudButton>
+                        break;
+                    case BookingStatus.Returned:
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => StepAsync(BookingsApi.CloseAsync, "Booking closed."))" Disabled="_busy">Close</MudButton>
+                        break;
+                }
+                @if (b.Status is BookingStatus.Requested or BookingStatus.Confirmed)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="CancelAsync" Disabled="_busy">Cancel booking</MudButton>
+                }
+                @if (b.Status != BookingStatus.Cancelled)
+                {
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="AgreementAsync" Disabled="_busy">Agreement</MudButton>
+                }
+            </MudStack>
+        </MudStack>
+
+        <MudPaper Outlined Class="pa-3">
+            <MudStack Row Spacing="1" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                @foreach (var step in Steps)
+                {
+                    var reached = (int)b.Status >= (int)step && b.Status != BookingStatus.Cancelled;
+                    <MudChip T="string" Size="Size.Small" Variant="@(reached ? Variant.Filled : Variant.Outlined)" Color="@(reached ? Color.Primary : Color.Default)">@Fmt.Words(step)</MudChip>
+                    @if (step != BookingStatus.Closed)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Color="Color.Secondary" />
+                    }
+                }
+            </MudStack>
+        </MudPaper>
+
+        @if (_handOver is { } h)
+        {
+            <MudPaper Outlined Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-2">@(h.IsReturn ? "Return the car" : "Hand the car over")</MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="6" sm="3"><MudNumericField T="int" Label="Odometer (km)" @bind-Value="h.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="3"><MudNumericField T="int" Label="Fuel level (%)" @bind-Value="h.FuelPercent" Min="0" Max="100" Variant="Variant.Outlined" /></MudItem>
+                    @if (h.IsReturn)
+                    {
+                        <MudItem xs="12" sm="6"><MudNumericField T="decimal" Label="Extra charges (Rs): fuel, damage, late return" @bind-Value="h.ExtraCharges" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    }
+                    <MudItem xs="12">
+                        <MudTextField T="string" Label="@(h.IsReturn ? "Damage / notes on return" : "Condition notes")" @bind-Value="h.Notes" Lines="2" Variant="Variant.Outlined" />
+                    </MudItem>
+                </MudGrid>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">The reading is added to the car's odometer history. Add photos below.</MudText>
+                <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                    <MudButton OnClick="() => _handOver = null">Cancel</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveHandOverAsync" Disabled="_busy">@(h.IsReturn ? "Record return" : "Record check-out")</MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="5">
+                <MudPaper Outlined Class="pa-4">
+                    <MudText Typo="Typo.h6">Money</MudText>
+                    <MudSimpleTable Dense Elevation="0">
+                        <tbody>
+                            <tr><td>@b.Days day@(b.Days == 1 ? "" : "s") × @Fmt.Pkr(b.DailyRate)</td><td class="text-right">@Fmt.Pkr(b.DailyRate * b.Days)</td></tr>
+                            <tr><td>Extra charges</td><td class="text-right">@Fmt.Pkr(b.ExtraCharges)</td></tr>
+                            <tr><td><b>Total</b></td><td class="text-right"><b>@Fmt.Pkr(b.TotalAmount)</b></td></tr>
+                            <tr><td>Received (rent + extras − refunded rent)</td><td class="text-right">@Fmt.Pkr(b.Income)</td></tr>
+                            <tr>
+                                <td><b>@(b.BalanceDue < 0 ? "Overpaid" : "Balance due")</b></td>
+                                <td class="text-right"><MudText Color="@(b.BalanceDue > 0 ? Color.Warning : Color.Success)"><b>@Fmt.Pkr(Math.Abs(b.BalanceDue))</b></MudText></td>
+                            </tr>
+                            <tr><td>Deposit agreed / held now</td><td class="text-right">@Fmt.Pkr(b.Deposit) / @Fmt.Pkr(b.DepositHeld)</td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (b.Status == BookingStatus.Returned && b.DepositHeld > 0)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense Class="mt-2">Refund the deposit (a Refund payment) or keep part of it as extra charges before closing.</MudAlert>
+                    }
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="7">
+                <MudPaper Outlined Class="pa-4">
+                    <MudText Typo="Typo.h6">Hand-over</MudText>
+                    <MudSimpleTable Dense Elevation="0">
+                        <thead><tr><th></th><th>Out</th><th>In</th></tr></thead>
+                        <tbody>
+                            <tr><td>Odometer</td><td>@Fmt.Km(b.OdometerOut)</td><td>@Fmt.Km(b.OdometerIn)</td></tr>
+                            <tr><td>Fuel</td><td>@(b.FuelOut is null ? "—" : $"{b.FuelOut} %")</td><td>@(b.FuelIn is null ? "—" : $"{b.FuelIn} %")</td></tr>
+                            <tr><td>Notes</td><td>@(b.ConditionOut ?? "—")</td><td>@(b.ConditionIn ?? "—")</td></tr>
+                            @if (b is { OdometerOut: { } o, OdometerIn: { } i })
+                            {
+                                <tr><td>Driven</td><td colspan="2">@Fmt.Km(i - o)</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Customer phone: @b.CustomerPhone</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h6">Payments</MudText>
+                @if (b.Status != BookingStatus.Closed && _payment is null)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="StartPayment">Record payment</MudButton>
+                }
+            </MudStack>
+            @if (_payment is { } p)
+            {
+                <MudGrid Spacing="2" Class="mt-1">
+                    <MudItem xs="6" sm="2"><MudDatePicker Label="Date" @bind-Date="p.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="2">
+                        <MudSelect T="PaymentKind" Label="For" @bind-Value="p.Kind" Variant="Variant.Outlined">
+                            @foreach (var k in Enum.GetValues<PaymentKind>())
+                            {
+                                <MudSelectItem Value="k">@Fmt.Words(k)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="2"><MudNumericField T="decimal" Label="Amount (Rs)" @bind-Value="p.Amount" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="2">
+                        <MudSelect T="PaymentMethod" Label="Method" @bind-Value="p.Method" Variant="Variant.Outlined">
+                            @foreach (var m in Enum.GetValues<PaymentMethod>())
+                            {
+                                <MudSelectItem Value="m">@Fmt.Words(m)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="4"><MudTextField T="string" Label="Reference (e.g. IBFT number)" @bind-Value="p.Reference" Variant="Variant.Outlined" /></MudItem>
+                </MudGrid>
+                <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+                    <MudButton OnClick="() => _payment = null">Cancel</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePaymentAsync" Disabled="_busy">Save payment</MudButton>
+                </MudStack>
+            }
+            @if (b.Payments.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="mt-2">No payments recorded.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense Elevation="0" Class="mt-2">
+                    <thead><tr><th>Date</th><th>For</th><th>Method</th><th>Reference</th><th class="text-right">Amount</th></tr></thead>
+                    <tbody>
+                        @foreach (var pay in b.Payments)
+                        {
+                            <tr>
+                                <td>@Fmt.Date(pay.Date)</td>
+                                <td>@Fmt.Words(pay.Kind)</td>
+                                <td>@Fmt.Words(pay.Method)</td>
+                                <td>@(pay.Reference ?? "—")</td>
+                                <td class="text-right">@(pay.Kind == PaymentKind.Refund ? "− " : "")@Fmt.Pkr(pay.Amount)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudPaper>
+
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h6">Photos and documents</MudText>
+                @if (!_vehicleSold)
+                {
+                    <MudButton HtmlTag="label" for="booking-photo-input" Size="Size.Small" Variant="Variant.Outlined"
+                               StartIcon="@Icons.Material.Outlined.PhotoCamera" Disabled="_uploading">@(_uploading ? "Uploading…" : "Add photo")</MudButton>
+                    <InputFile id="booking-photo-input" OnChange="UploadAsync" accept="image/*,application/pdf" hidden />
+                }
+            </MudStack>
+            @if (_documents is null)
+            {
+                <MudProgressLinear Indeterminate />
+            }
+            else if (_documents.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="mt-2">Photos of the car at check-out and return protect both sides.</MudText>
+            }
+            else
+            {
+                <MudList T="string" Dense>
+                    @foreach (var d in _documents)
+                    {
+                        <MudListItem T="string" Icon="@(d.ContentType == "application/pdf" ? Icons.Material.Outlined.PictureAsPdf : Icons.Material.Outlined.Image)"
+                                     OnClick="() => OpenAsync(d.Id)">
+                            @d.FileName <MudText Typo="Typo.caption" Color="Color.Secondary">· @Fmt.Words(d.DocumentType) · @Fmt.Date(d.UploadedAt)</MudText>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+        </MudPaper>
+    </MudStack>
+}
+
+@code {
+    private static readonly BookingStatus[] Steps =
+        [BookingStatus.Requested, BookingStatus.Confirmed, BookingStatus.CheckedOut, BookingStatus.Returned, BookingStatus.Closed];
+
+    [Parameter] public Guid Id { get; set; }
+
+    private BookingResponse? _b;
+    private IReadOnlyList<DocumentResponse>? _documents;
+    private string? _error;
+    private bool _busy;
+    private bool _uploading;
+    private bool _vehicleSold;
+    private HandOverForm? _handOver;
+    private PaymentForm? _payment;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _b = await BookingsApi.GetAsync(Id);
+            var car = await VehiclesApi.GetAsync(_b.VehicleId);
+            _vehicleSold = car.Status == VehicleStatus.Sold;
+            await LoadDocumentsAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private async Task LoadDocumentsAsync() =>
+        _documents = (await VehiclesApi.ListDocumentsAsync(_b!.VehicleId))
+            .Where(d => d.LinkedRecordType == LinkedRecordType.Booking && d.LinkedRecordId == Id)
+            .ToList();
+
+    private async Task StepAsync(Func<Guid, CancellationToken, Task<BookingResponse>> step, string message)
+    {
+        _busy = true;
+        try
+        {
+            _b = await step(Id, CancellationToken.None);
+            Snackbar.Add(message, Severity.Success);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Cancel this booking?", "The days become free again. Record a refund for anything already paid.",
+                yesText: "Cancel booking", cancelText: "Keep it") == true)
+        {
+            await StepAsync(BookingsApi.CancelAsync, "Booking cancelled.");
+        }
+    }
+
+    private async Task StartCheckOut()
+    {
+        var car = await VehiclesApi.GetAsync(_b!.VehicleId);
+        _handOver = new HandOverForm { IsReturn = false, OdometerKm = car.CurrentOdometerKm, FuelPercent = 100 };
+    }
+
+    private void StartReturn() =>
+        _handOver = new HandOverForm { IsReturn = true, OdometerKm = _b!.OdometerOut ?? 0, FuelPercent = _b.FuelOut ?? 100 };
+
+    private async Task SaveHandOverAsync()
+    {
+        var h = _handOver!;
+        _busy = true;
+        try
+        {
+            _b = h.IsReturn
+                ? await BookingsApi.ReturnAsync(Id, new ReturnRequest(h.OdometerKm, h.FuelPercent, h.Notes, h.ExtraCharges))
+                : await BookingsApi.CheckOutAsync(Id, new CheckOutRequest(h.OdometerKm, h.FuelPercent, h.Notes));
+            Snackbar.Add(h.IsReturn ? "Car returned. It is available again." : "Checked out. The car is now Rented.", Severity.Success);
+            _handOver = null;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartPayment()
+    {
+        var b = _b!;
+        // Suggest the most likely next payment: the deposit first, then the rest of the rent, then the deposit back.
+        var (kind, amount) = b.Deposit > 0 && b.DepositHeld == 0 && b.Status is BookingStatus.Requested or BookingStatus.Confirmed
+            ? (PaymentKind.Deposit, b.Deposit)
+            : b.BalanceDue > 0
+                ? (PaymentKind.Rent, b.BalanceDue)
+                : (PaymentKind.Refund, b.DepositHeld);
+        _payment = new PaymentForm { Kind = kind, Amount = amount };
+    }
+
+    private async Task SavePaymentAsync()
+    {
+        var p = _payment!;
+        _busy = true;
+        try
+        {
+            _b = await BookingsApi.AddPaymentAsync(Id, new PaymentRequest(Fmt.ToDateOnly(p.Date) ?? Fmt.Today, p.Amount, p.Method, p.Kind, p.Reference));
+            Snackbar.Add("Payment recorded.", Severity.Success);
+            _payment = null;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _uploading = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var type = e.File.ContentType == "application/pdf" ? DocumentType.Other : DocumentType.Photo;
+            await DocumentsApi.UploadAsync(_b!.VehicleId, new FileUpload(e.File.Name, e.File.ContentType, stream), type, LinkedRecordType.Booking, Id);
+            await LoadDocumentsAsync();
+            Snackbar.Add("Saved with the booking.", Severity.Success);
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Files must be smaller than 10 MB.", Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    /// <summary>Generates the agreement, keeps it with the booking's documents and opens it.</summary>
+    private async Task AgreementAsync()
+    {
+        _busy = true;
+        try
+        {
+            var doc = await BookingsApi.SaveAgreementAsync(Id);
+            await LoadDocumentsAsync();
+            await OpenAsync(doc.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenAsync(Guid documentId)
+    {
+        try
+        {
+            var link = await DocumentsApi.GetDownloadAsync(documentId);
+            await JS.InvokeVoidAsync("open", link.Url, "_blank", "noopener");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private sealed class HandOverForm
+    {
+        public bool IsReturn { get; init; }
+
+        public int OdometerKm { get; set; }
+
+        public int FuelPercent { get; set; }
+
+        public string? Notes { get; set; }
+
+        public decimal ExtraCharges { get; set; }
+    }
+
+    private sealed class PaymentForm
+    {
+        public DateTime? Date { get; set; } = DateTime.Today;
+
+        public PaymentKind Kind { get; set; }
+
+        public decimal Amount { get; set; }
+
+        public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
+
+        public string? Reference { get; set; }
+    }
+}

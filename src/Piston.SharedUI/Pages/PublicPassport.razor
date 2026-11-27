@@ -1,0 +1,208 @@
+@page "/p/{Token}"
+@attribute [AllowAnonymous]
+@layout PublicLayout
+@inject PublicPassportApiClient PublicApi
+
+<PageTitle>@(_p?.Title ?? "Vehicle passport") · Piston</PageTitle>
+
+@if (_notFound)
+{
+    <MudPaper Outlined Class="pa-8 text-center">
+        <MudIcon Icon="@Icons.Material.Outlined.LinkOff" Size="Size.Large" Color="Color.Secondary" />
+        <MudText Typo="Typo.h5" HtmlTag="h1" Class="mt-2">This passport is not available</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">The link may be mistyped, expired, or withdrawn by the owner. Ask the seller for a new link.</MudText>
+    </MudPaper>
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_p is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var p = _p;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+            <div>
+                <MudText Typo="Typo.h4" HtmlTag="h1">@p.Title</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Generated @Fmt.Date(p.GeneratedAt)@(p.ExpiresAt is { } e ? $" · link valid until the end of {Fmt.LastDay(e)}" : string.Empty)
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.PictureAsPdf" Href="@PublicApi.PdfUrl(Token)" Target="_blank">Download PDF</MudButton>
+        </MudStack>
+
+        <MudAlert Severity="Severity.Info" Icon="@Icons.Material.Outlined.Info">@p.Notice</MudAlert>
+
+        @if (p.Vehicle is { } v)
+        {
+            <MudPaper Outlined>
+                <MudGrid Spacing="0">
+                    <MudItem xs="12" md="5"><VehiclePhoto Url="@v.PhotoUrl" Height="240" /></MudItem>
+                    <MudItem xs="12" md="7">
+                        <MudSimpleTable Dense Elevation="0" Class="pa-2">
+                            <tbody>
+                                <tr><td>Car</td><td>@v.Year @v.Make @v.Model @v.Variant</td></tr>
+                                <tr><td>Registration</td><td>@(v.RegistrationNo ?? "—")</td></tr>
+                                <tr><td>Fuel / gearbox</td><td>@Fmt.Words(v.FuelType) · @Fmt.Words(v.Transmission)</td></tr>
+                                <tr><td>Colour</td><td>@(v.Colour ?? "—")</td></tr>
+                                <tr><td>Odometer (last recorded)</td><td>@Fmt.Km(v.CurrentOdometerKm)</td></tr>
+                            </tbody>
+                        </MudSimpleTable>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        }
+
+        @if (p.Costs is not null || p.FuelEconomy is not null)
+        {
+            <MudGrid Spacing="2">
+                @if (p.Costs is { } c)
+                {
+                    @Stat("Recorded running costs", Fmt.Pkr(c.TotalCost), $"fuel {Fmt.Pkr(c.FuelCost)} · service {Fmt.Pkr(c.ServiceCost)} · other {Fmt.Pkr(c.ExpenseCost)}")
+                    @Stat("Cost per km", c.CostPerKm is null ? "—" : $"Rs {Fmt.Number(c.CostPerKm)}", $"over {Fmt.Km(c.DistanceKm)} recorded")
+                }
+                @if (p.FuelEconomy is { } f)
+                {
+                    @Stat("Fuel economy", f.KmPerLitre is null ? "—" : $"{Fmt.Number(f.KmPerLitre)} km/L", f.KmPerLitre is null ? "not enough full-tank fills" : "full tank to full tank")
+                }
+                @if (p.Costs is { FlaggedReadings: > 0 } flagged)
+                {
+                    @Stat("Flagged readings", $"{flagged.FlaggedReadings}", "readings lower than the one before")
+                }
+            </MudGrid>
+        }
+
+        @if (p.Services is { } services)
+        {
+            <MudText Typo="Typo.h6">Service and repair history</MudText>
+            @if (services.Count == 0)
+            {
+                <MudText Color="Color.Secondary">No services recorded.</MudText>
+            }
+            else
+            {
+                <MudPaper Outlined Style="overflow-x:auto">
+                    <MudSimpleTable Dense Elevation="0">
+                        <thead><tr><th>Date</th><th>Km</th><th>Work</th><th>Workshop</th><th>Evidence</th><th class="text-right">Cost</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in services)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@Fmt.Date(s.Date)</td>
+                                    <td class="text-nowrap">@Fmt.Km(s.OdometerKm)</td>
+                                    <td>@s.Title <MudText Typo="Typo.caption" Color="Color.Secondary">@Fmt.Words(s.Type) · @Fmt.Words(s.Category)@(s.Parts.Count > 0 ? " · " + string.Join(", ", s.Parts) : "")</MudText></td>
+                                    <td>@(s.Workshop ?? "—")</td>
+                                    <td>@Evidence(s.Evidence)</td>
+                                    <td class="text-right">@Fmt.Pkr(s.TotalCost)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            }
+        }
+
+        @if (p.Expenses is { Count: > 0 } expenses)
+        {
+            <MudText Typo="Typo.h6">Other expenses</MudText>
+            <MudPaper Outlined Style="overflow-x:auto">
+                <MudSimpleTable Dense Elevation="0">
+                    <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Evidence</th><th class="text-right">Amount</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in expenses)
+                        {
+                            <tr><td>@Fmt.Date(e.Date)</td><td>@Fmt.Words(e.Category)</td><td>@(e.Description ?? "—")</td><td>@Evidence(e.Evidence)</td><td class="text-right">@Fmt.Pkr(e.Amount)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        }
+
+        @if (p.Odometer is { Count: > 0 } readings)
+        {
+            <MudText Typo="Typo.h6">Odometer readings</MudText>
+            <MudPaper Outlined Style="overflow-x:auto">
+                <MudSimpleTable Dense Elevation="0">
+                    <thead><tr><th>Date</th><th>Reading</th><th>Recorded with</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var r in readings)
+                        {
+                            <tr>
+                                <td>@Fmt.Date(r.Date)</td>
+                                <td>@Fmt.Km(r.Km)</td>
+                                <td>@Fmt.Words(r.Source)</td>
+                                <td>@if (r.IsFlagged) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Lower than previous reading</MudChip> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        }
+
+        @if (p.Documents is { Count: > 0 } files)
+        {
+            <MudText Typo="Typo.h6">Documents shared by the owner</MudText>
+            <MudList T="string" Dense>
+                @foreach (var d in files)
+                {
+                    <MudListItem T="string" Icon="@(d.ContentType == "application/pdf" ? Icons.Material.Outlined.PictureAsPdf : Icons.Material.Outlined.Image)"
+                                 Href="@d.Url" Target="_blank">
+                        @d.FileName <MudText Typo="Typo.caption" Color="Color.Secondary">· @Fmt.Words(d.DocumentType)</MudText>
+                    </MudListItem>
+                }
+            </MudList>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Document links work for one hour; reload the page for fresh ones.</MudText>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter] public string Token { get; set; } = string.Empty;
+
+    private PublicPassportResponse? _p;
+    private bool _notFound;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _p = await PublicApi.GetAsync(Token);
+        }
+        catch (ApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _notFound = true;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private static RenderFragment Evidence(EvidenceLevel level) => __builder =>
+    {
+        @if (level == EvidenceLevel.DocumentSupported)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Outlined.AttachFile">Document supported</MudChip>
+        }
+        else
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Owner entered</MudChip>
+        }
+    };
+
+    private static RenderFragment Stat(string label, string value, string hint) => __builder =>
+    {
+        <MudItem xs="6" md="3">
+            <MudPaper Outlined Class="pa-3">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@label</MudText>
+                <MudText Typo="Typo.h5">@value</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@hint</MudText>
+            </MudPaper>
+        </MudItem>
+    };
+}

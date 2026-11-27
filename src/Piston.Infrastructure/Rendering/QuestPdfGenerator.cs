@@ -110,7 +110,7 @@ public sealed class QuestPdfGenerator : IPdfGenerator
                     {
                         c.Spacing(4);
                         c.Item().Text(p.Notice).FontSize(9).Italic().FontColor(Colors.Grey.Darken2);
-                        c.Item().Text($"Shared {Stamp(p.SharedAt)}{(p.ExpiresAt is { } e ? $" · link valid until {Stamp(e)}" : string.Empty)}").FontSize(9);
+                        c.Item().Text($"Shared {Stamp(p.SharedAt)}{(p.ExpiresAt is { } e ? $" · link valid until the end of {LastDay(e)}" : string.Empty)}").FontSize(9);
                         c.Item().Text(m.Url).FontSize(8).FontColor(Colors.Blue.Darken2);
                     });
                     row.ConstantItem(100).Image(m.QrPng);
@@ -233,10 +233,13 @@ public sealed class QuestPdfGenerator : IPdfGenerator
                     d.RelativeColumn();
                 }
             });
-            foreach (var head in heads)
+            t.Header(h =>
             {
-                t.Cell().Element(HeadCell).Text(head).Bold();
-            }
+                foreach (var head in heads)
+                {
+                    h.Cell().Element(HeadCell).Text(head).Bold();
+                }
+            });
 
             foreach (var row in rows)
             {
@@ -266,6 +269,9 @@ public sealed class QuestPdfGenerator : IPdfGenerator
     private static string Percent(int? value) => value is null ? "—" : $"{value} %";
 
     private static string Day(DateOnly d) => d.ToString("d MMM yyyy", Numbers);
+
+    /// <summary>Expiry is stored as the first moment after the last valid day; people think in last days.</summary>
+    private static string LastDay(DateTimeOffset expiresAt) => expiresAt.AddMinutes(-1).ToOffset(Pakistan).ToString("d MMM yyyy", Numbers);
 
     private static string Stamp(DateTimeOffset t) => t.ToOffset(Pakistan).ToString("d MMM yyyy, HH:mm", Numbers) + " PKT";
 

@@ -1,0 +1,126 @@
+@* New booking. The return date is the day the car comes back (not charged). Rate and deposit default to the car's rental settings. *@
+@inject CustomersApiClient CustomersApi
+@inject VehiclesApiClient VehiclesApi
+@inject BookingsApiClient BookingsApi
+@inject ISnackbar Snackbar
+
+<MudPaper Outlined Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-3">New booking</MudText>
+    @if (_customers is null || _vehicles is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_customers.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">Add a customer first. <MudLink Href="customers">Go to customers</MudLink></MudAlert>
+    }
+    else
+    {
+        <MudGrid Spacing="2">
+            @if (VehicleId is null)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="Guid?" Label="Car" @bind-Value="_vehicleId" Variant="Variant.Outlined">
+                        @foreach (var v in _vehicles)
+                        {
+                            <MudSelectItem T="Guid?" Value="v.Id">@v.Year @v.Make @v.Model @(v.RegistrationNo)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Guid?" Label="Customer" @bind-Value="_customerId" Variant="Variant.Outlined">
+                    @foreach (var c in _customers)
+                    {
+                        <MudSelectItem T="Guid?" Value="c.Id">@c.FullName · @c.Phone</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Label="From" @bind-Date="_start" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3"><MudDatePicker Label="Return on" @bind-Date="_end" MinDate="_start?.AddDays(1)" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3">
+                <MudNumericField T="decimal?" Label="Daily rate (Rs)" @bind-Value="_rate" Min="0" Variant="Variant.Outlined"
+                                 HelperText="Empty = car's rental settings" />
+            </MudItem>
+            <MudItem xs="6" sm="3">
+                <MudNumericField T="decimal?" Label="Deposit (Rs)" @bind-Value="_deposit" Min="0" Variant="Variant.Outlined"
+                                 HelperText="Empty = car's rental settings" />
+            </MudItem>
+        </MudGrid>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@Days</MudText>
+        <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
+            @if (OnCancel.HasDelegate)
+            {
+                <MudButton OnClick="OnCancel">Cancel</MudButton>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">@(_busy ? "Saving…" : "Create booking")</MudButton>
+        </MudStack>
+    }
+</MudPaper>
+
+@code {
+    /// <summary>Set when the form sits on a car's page; null = choose the car.</summary>
+    [Parameter] public Guid? VehicleId { get; set; }
+
+    [Parameter] public DateOnly? StartDate { get; set; }
+
+    [Parameter] public EventCallback<BookingResponse> OnCreated { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private IReadOnlyList<CustomerResponse>? _customers;
+    private IReadOnlyList<VehicleResponse>? _vehicles;
+    private Guid? _vehicleId;
+    private Guid? _customerId;
+    private DateTime? _start;
+    private DateTime? _end;
+    private decimal? _rate;
+    private decimal? _deposit;
+    private bool _busy;
+
+    private string Days => _start is { } s && _end is { } e && e > s ? $"{(e - s).Days} day(s)" : "Choose the dates.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vehicleId = VehicleId;
+        var start = StartDate ?? Fmt.Today.AddDays(1);
+        _start = Fmt.ToDateTime(start);
+        _end = Fmt.ToDateTime(start.AddDays(3));
+        try
+        {
+            _customers = await CustomersApi.ListAsync();
+            _vehicles = (await VehiclesApi.ListAsync()).Where(v => v.Status != VehicleStatus.Sold).ToList();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _customers = [];
+            _vehicles = [];
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_vehicleId is not { } car || _customerId is not { } customer || Fmt.ToDateOnly(_start) is not { } start || Fmt.ToDateOnly(_end) is not { } end)
+        {
+            Snackbar.Add("Choose a car, a customer and both dates.", Severity.Warning);
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var booking = await BookingsApi.CreateAsync(new CreateBookingRequest(car, customer, start, end, _rate, _deposit));
+            Snackbar.Add("Booking requested. Confirm it to hold the car.", Severity.Success);
+            await OnCreated.InvokeAsync(booking);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

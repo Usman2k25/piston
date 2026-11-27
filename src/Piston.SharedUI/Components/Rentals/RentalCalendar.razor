@@ -1,0 +1,94 @@
+@* Month grid: one row per car, one column per day. A coloured cell = the car is booked that day (half-open: the
+   return day is free). Cancelled bookings are not drawn. Clicking a cell opens the booking. *@
+@inject NavigationManager Navigation
+
+<MudPaper Outlined Class="pa-3">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2" Wrap="Wrap.Wrap">
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => MonthChanged.InvokeAsync(Month.AddMonths(-1))" aria-label="Previous month" />
+            <MudText Typo="Typo.h6" Style="min-width:140px;text-align:center">@Fmt.Month(Month.Year, Month.Month)</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => MonthChanged.InvokeAsync(Month.AddMonths(1))" aria-label="Next month" />
+            <MudButton Size="Size.Small" OnClick="() => MonthChanged.InvokeAsync(new DateOnly(Fmt.Today.Year, Fmt.Today.Month, 1))">Today</MudButton>
+        </MudStack>
+        <MudStack Row Spacing="2" Wrap="Wrap.Wrap">
+            @foreach (var s in new[] { BookingStatus.Requested, BookingStatus.Confirmed, BookingStatus.CheckedOut, BookingStatus.Returned, BookingStatus.Closed })
+            {
+                <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                    <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:@Fmt.BookingCss(s)"></span>
+                    <MudText Typo="Typo.caption">@Fmt.Words(s)</MudText>
+                </MudStack>
+            }
+        </MudStack>
+    </MudStack>
+
+    @if (Vehicles is null || Bookings is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (Vehicles.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No cars to show.</MudText>
+    }
+    else
+    {
+        var days = DateTime.DaysInMonth(Month.Year, Month.Month);
+        <div style="overflow-x:auto">
+            <table style="border-collapse:separate;border-spacing:2px;width:100%;min-width:@(160 + days * 26)px">
+                <thead>
+                    <tr>
+                        <th style="text-align:left;min-width:160px"></th>
+                        @for (var d = 1; d <= days; d++)
+                        {
+                            var date = new DateOnly(Month.Year, Month.Month, d);
+                            var weekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                            var today = date == Fmt.Today;
+                            <th style="font-size:11px;font-weight:@(today ? 700 : 400);color:@(today ? "var(--mud-palette-primary)" : weekend ? "var(--mud-palette-text-secondary)" : "inherit")">@d</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in Vehicles)
+                    {
+                        var mine = Bookings.Where(b => b.VehicleId == v.Id && b.Status != BookingStatus.Cancelled).ToList();
+                        <tr>
+                            <td style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px" title="@v.RegistrationNo">
+                                <MudLink Href="@($"vehicles/{v.Id}")" Typo="Typo.body2">@v.Make @v.Model</MudLink>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@v.RegistrationNo</MudText>
+                            </td>
+                            @for (var d = 1; d <= days; d++)
+                            {
+                                var date = new DateOnly(Month.Year, Month.Month, d);
+                                var booking = mine.FirstOrDefault(b => b.StartDate <= date && date < b.EndDate);
+                                @if (booking is null)
+                                {
+                                    <td style="height:28px;border-radius:4px;background:var(--mud-palette-background-gray)"></td>
+                                }
+                                else
+                                {
+                                    var first = booking.StartDate == date || d == 1;
+                                    <td style="height:28px;border-radius:4px;cursor:pointer;background:@Fmt.BookingCss(booking.Status);font-size:10px;color:#fff;overflow:hidden;white-space:nowrap"
+                                        title="@($"{booking.CustomerName}: {Fmt.Date(booking.StartDate)} → {Fmt.Date(booking.EndDate)} ({Fmt.Words(booking.Status)})")"
+                                        @onclick="@(() => Navigation.NavigateTo($"rentals/{booking.Id}"))">
+                                        @(first ? booking.CustomerName.Split(' ')[0] : string.Empty)
+                                    </td>
+                                }
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    /// <summary>First day of the month shown.</summary>
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+
+    [Parameter] public EventCallback<DateOnly> MonthChanged { get; set; }
+
+    [Parameter] public IReadOnlyList<VehicleResponse>? Vehicles { get; set; }
+
+    /// <summary>Bookings that touch the month.</summary>
+    [Parameter] public IReadOnlyList<BookingResponse>? Bookings { get; set; }
+}
