@@ -347,8 +347,15 @@ dotnet user-secrets set "ConnectionStrings:Default" "<Supabase session pooler st
 dotnet user-secrets set "Supabase:Url" "<https://xxxx.supabase.co>" --project src/Piston.Api
 dotnet user-secrets set "Supabase:ServiceKey" "<service_role key>" --project src/Piston.Api
 dotnet user-secrets set "Groq:ApiKey" "<groq key>" --project src/Piston.Api
+dotnet user-secrets set "Jwt:Key" "<random string, 32+ chars>" --project src/Piston.Api
+dotnet user-secrets set "Seed:AdminEmail" "admin@piston.local" --project src/Piston.Api
+dotnet user-secrets set "Seed:AdminPassword" "<admin password>" --project src/Piston.Api
 ```
-(`Jwt:Key` and the `piston-test` connection string are added in Phase 2.)
+Integration tests use the separate `piston-test` project (they wipe its data; the fixture refuses
+to run against the main database). Without it the database tests are skipped, not failed:
+```
+dotnet user-secrets set "ConnectionStrings:Test" "<piston-test session pooler string>" --project tests/Piston.Api.IntegrationTests
+```
 
 **Build and test**
 ```
@@ -374,4 +381,12 @@ dotnet run --project src/Piston.Api --launch-profile http          # http://loca
 Afterwards empty `src/Piston.Api/wwwroot` again (keep `.gitkeep`) and rebuild the API; its
 contents are git-ignored.
 
-Migrations (Phase 2) and Docker (Phase 8) commands are added in those phases.
+**Database migrations** (`dotnet-ef` is a local tool: run `dotnet tool restore` once):
+```
+dotnet ef migrations add <Name> --project src/Piston.Infrastructure --startup-project src/Piston.Api --output-dir Persistence/Migrations
+dotnet ef database update --project src/Piston.Infrastructure --startup-project src/Piston.Api
+```
+On start-up the API seeds roles, the admin login and reference data. Set
+`Database__ApplyMigrationsOnStartup=true` on the host (Render) to also apply migrations there.
+
+Docker (Phase 8) commands are added in that phase.

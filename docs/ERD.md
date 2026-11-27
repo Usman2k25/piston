@@ -1,8 +1,8 @@
 # Piston — Entity Relationship Diagram
 
 Every table has `Id uuid` (primary key), `CreatedAt` and `UpdatedAt`. Owner data carries
-`OwnerId` either directly or through its `VehicleId`. Money is stored in PKR as `numeric(12,2)`.
-The schema is created by EF Core migrations in Phase 2.
+`OwnerId` either directly or through its `VehicleId`. Money is stored in PKR as `numeric(14,2)`; enums as text (e.g. `"ForSale"`).
+The schema is created by the EF Core migration `InitialCreate` (Phase 2, `src/Piston.Infrastructure/Persistence/Migrations`).
 
 ```mermaid
 erDiagram
@@ -13,6 +13,8 @@ erDiagram
     AspNetUsers ||--o{ AiConversations : starts
     AspNetUsers ||--o{ AuditEvents : performs
     AspNetUsers ||--o{ ProcessedOperations : syncs
+    AspNetUsers ||--o{ RefreshTokens : "signed in with"
+    VehicleMakes ||--o{ VehicleModels : has
 
     Vehicles ||--o| VehicleRentalSettings : "rental settings"
     Vehicles ||--o{ OdometerReadings : has
@@ -122,6 +124,7 @@ erDiagram
         uuid LinkedRecordId
         string FileName
         string ContentType
+        bigint SizeBytes
         string StorageKey
         string DocumentType
         timestamptz UploadedAt
@@ -214,6 +217,7 @@ erDiagram
         uuid Id PK
         uuid OwnerId FK
         uuid VehicleId FK "nullable"
+        string Title
     }
     AiMessages {
         uuid Id PK
@@ -236,6 +240,30 @@ erDiagram
         uuid EntityId
         string Action
     }
+    RefreshTokens {
+        uuid Id PK
+        uuid UserId FK
+        string TokenHash "SHA-256, unique"
+        timestamptz ExpiresAt
+        timestamptz RevokedAt
+        string ReplacedByHash
+    }
+    VehicleMakes {
+        uuid Id PK
+        string Name "unique"
+    }
+    VehicleModels {
+        uuid Id PK
+        uuid MakeId FK
+        string Name
+    }
+    ServiceIntervalTemplates {
+        uuid Id PK
+        string Category
+        string Title
+        int IntervalKm
+        int IntervalMonths
+    }
 ```
 
 ## Rules the schema supports
@@ -248,3 +276,8 @@ erDiagram
 - **Passport tokens:** only the SHA-256 hash is stored; the raw token exists only in the link/QR.
 - **Offline sync:** `ProcessedOperations.ClientOperationId` is unique, so a retried push is applied once.
 - **Files** live in Supabase Storage; `Documents` stores only metadata and the `StorageKey`.
+- **Refresh tokens:** only the SHA-256 hash is stored; each use revokes the token and links its
+  replacement (`ReplacedByHash`). Reusing a revoked token revokes every token of that user.
+- **Reference data** (`VehicleMakes`, `VehicleModels`, `ServiceIntervalTemplates`) is seeded at
+  start-up and managed by the admin; intervals are copied to a car as "suggested — confirm".
+- **Audit trail:** `AuditEvents` has no foreign keys on purpose, so it survives deletes.
