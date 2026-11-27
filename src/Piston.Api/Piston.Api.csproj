@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <UserSecretsId>piston-api</UserSecretsId>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Piston.Application\Piston.Application.csproj" />
+    <ProjectReference Include="..\Piston.Infrastructure\Piston.Infrastructure.csproj" />
+    <ProjectReference Include="..\Piston.Contracts\Piston.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

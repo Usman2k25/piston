@@ -1,0 +1,12 @@
+<Project>
+  <!-- Settings shared by every project in the solution. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Company>Piston</Company>
+    <Product>Piston</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
