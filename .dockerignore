@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+publish/
+.git/
+.claude/
+docs/
+tests/
+src/Piston.Mobile/
+**/*.user
+**/.env
+*.env
+**/appsettings.Development.json
+**/secrets.json
+instruction.md
