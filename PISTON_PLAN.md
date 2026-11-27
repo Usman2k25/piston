@@ -90,7 +90,7 @@ lookups, OBD diagnostics, AI certifying a car's condition, multi-staff dealer ac
 | Queue | `System.Threading.Channels` + `BackgroundService` + `ProcessingJobs` table | Required; jobs survive restart, retryable |
 | Real-time | SignalR hub, user-targeted messages | Required |
 | AI orchestration | Microsoft Semantic Kernel (OpenAI connector pointed at Groq) | Required |
-| LLM | Groq: a tool-capable chat model (e.g. `llama-3.3-70b-versatile`) + a vision model for invoice photos (e.g. `meta-llama/llama-4-scout-17b-16e-instruct`). Check https://console.groq.com/docs/models in Phase 6; models are config values | Free tier, fast |
+| LLM | Groq (verified 27 Nov 2026): chat + tool calling `openai/gpt-oss-120b`; invoice photos (vision) `qwen/qwen3.8-27b`; lighter fallback `openai/gpt-oss-20b`. Models are config values (`Groq:ChatModel`, `Groq:VisionModel`) | Free tier, fast |
 | Embeddings | Local ONNX model `all-MiniLM-L6-v2` (384-dim) via `Microsoft.ML.OnnxRuntime` + `Microsoft.ML.Tokenizers` | Free, offline, Groq has no embeddings API |
 | PDF text | `UglyToad.PdfPig` | Free PDF text extraction |
 | PDF output | `QuestPDF` (Community licence) | Passport + rental agreement PDFs |
