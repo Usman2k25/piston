@@ -1,0 +1,28 @@
+# Private notes (not for the public repo)
+instruction.md
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.rsuser
+TestResults/
+publish/
+
+# Secrets
+.env
+*.env
+appsettings.Development.json
+appsettings.*.local.json
+secrets.json
+
+# AI model files (downloaded by script)
+models/*.onnx
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
