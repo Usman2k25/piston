@@ -1,0 +1,98 @@
+using Piston.Domain.Passports;
+using Piston.Domain.Records;
+using Piston.Domain.ReferenceData;
+using Piston.Domain.Rentals;
+using Piston.Domain.Vehicles;
+
+namespace Piston.Application.Common;
+
+// Ports for persistence. Small, feature-shaped interfaces (Interface Segregation): a handler asks only
+// for the repository it needs. Every owner-facing read takes the ownerId, so "load by Id AND OwnerId"
+// is built into the method signature and cannot be forgotten.
+
+public interface IVehicleRepository
+{
+    Task<Vehicle?> GetForOwnerAsync(Guid vehicleId, Guid ownerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Vehicle>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
+
+    void Add(Vehicle vehicle);
+
+    void Remove(Vehicle vehicle);
+}
+
+/// <summary>Odometer, fuel, service and expense records. Callers check vehicle ownership first.</summary>
+public interface IRecordRepository
+{
+    Task<OdometerReading?> GetLatestOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<OdometerReading>> ListOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<FuelEntry>> ListFuelAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ServiceRecord>> ListServicesAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Expense>> ListExpensesAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<FuelEntry?> GetFuelAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<ServiceRecord?> GetServiceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Expense?> GetExpenseAsync(Guid id, CancellationToken cancellationToken = default);
+
+    void Add(OdometerReading reading);
+
+    void Add(FuelEntry entry);
+
+    void Add(ServiceRecord record);
+
+    void Add(Expense expense);
+
+    void Remove(FuelEntry entry);
+
+    void Remove(ServiceRecord record);
+
+    void Remove(Expense expense);
+}
+
+public interface IRentalRepository
+{
+    Task<Customer?> GetCustomerForOwnerAsync(Guid customerId, Guid ownerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Customer>> ListCustomersAsync(Guid ownerId, CancellationToken cancellationToken = default);
+
+    Task<VehicleRentalSettings?> GetSettingsAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>A booking (with payments) only if its vehicle belongs to the owner.</summary>
+    Task<RentalBooking?> GetBookingForOwnerAsync(Guid bookingId, Guid ownerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<RentalBooking>> ListBookingsForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Confirmed/checked-out bookings of a car that touch [from, to): used for overlap checks and the calendar.</summary>
+    Task<IReadOnlyList<RentalBooking>> ListBlockingBookingsAsync(Guid vehicleId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    void Add(Customer customer);
+
+    void Add(VehicleRentalSettings settings);
+
+    void Add(RentalBooking booking);
+}
+
+public interface IPassportRepository
+{
+    Task<PassportShare?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+
+    Task<PassportShare?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PassportShare>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    void Add(PassportShare share);
+}
+
+/// <summary>Admin-managed pick lists (makes/models) and suggested service intervals.</summary>
+public interface IReferenceDataRepository
+{
+    Task<IReadOnlyList<VehicleMake>> ListMakesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ServiceIntervalTemplate>> ListIntervalTemplatesAsync(CancellationToken cancellationToken = default);
+}

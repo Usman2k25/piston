@@ -1,16 +1,34 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Piston.Application.Common;
 
 namespace Piston.Application;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers use-case handlers and validators that live in the Application layer.</summary>
+    /// <summary>
+    /// Registers use-case handlers and validators that live in the Application layer.
+    /// Every class implementing ICommandHandler/IQueryHandler is found by reflection, so adding a
+    /// use case means adding a class, nothing else (Open/Closed).
+    /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
+        var assembly = typeof(DependencyInjection).Assembly;
+        services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
-        // Handlers are registered here feature by feature from Phase 3 on.
+        var handlerInterfaces = new[] { typeof(ICommandHandler<,>), typeof(IQueryHandler<,>) };
+        var handlers = assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false });
+        foreach (var type in handlers)
+        {
+            foreach (var contract in type.GetInterfaces())
+            {
+                if (contract.IsGenericType && handlerInterfaces.Contains(contract.GetGenericTypeDefinition()))
+                {
+                    services.AddScoped(contract, type);
+                }
+            }
+        }
+
         return services;
     }
 }
