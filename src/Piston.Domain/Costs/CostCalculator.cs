@@ -55,22 +55,12 @@ public static class CostCalculator
             .ToList();
     }
 
-    /// <summary>Rental income = rent + extra payments − refunds. Deposits are held money, not income.</summary>
-    public static decimal RentalIncome(IEnumerable<RentalPayment> payments)
-    {
-        var income = 0m;
-        foreach (var p in payments)
-        {
-            income += p.Kind switch
-            {
-                PaymentKind.Rent or PaymentKind.Extra => p.Amount.Amount,
-                PaymentKind.Refund => -p.Amount.Amount,
-                _ => 0m,
-            };
-        }
-
-        return income;
-    }
+    /// <summary>
+    /// Rental income over bookings = rent + extra payments − refunded rent. Deposits are held money,
+    /// not income, and a refund comes out of the booking's deposit first (see <see cref="RentalLedger"/>).
+    /// </summary>
+    public static decimal RentalIncome(IEnumerable<RentalBooking> bookings) =>
+        bookings.Sum(b => RentalLedger.For(b).Income);
 
     /// <summary>
     /// Reseller profit = sale price + rental income − (purchase price + all recorded costs).

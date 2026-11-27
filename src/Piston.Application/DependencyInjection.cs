@@ -37,6 +37,10 @@ public static class DependencyInjection
         services.AddScoped<VehicleDtoMapper>();
         services.AddScoped<VehicleRecordWriter>();
         services.AddScoped<CostSummaryService>();
+        services.AddScoped<Rentals.BookingLoader>();
+        services.AddScoped<Rentals.AgreementBuilder>();
+        services.AddScoped<Reselling.ProfitCalculator>();
+        services.AddScoped<Passports.PublicPassportBuilder>();
 
         return services;
     }

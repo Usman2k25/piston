@@ -21,7 +21,7 @@ namespace Piston.Api.Http;
 /// Hand-written mapping between HTTP contracts and Application commands/DTOs (no AutoMapper:
 /// every field move is visible and easy to explain). Enums are mapped by name.
 /// </summary>
-public static class ContractMapping
+public static partial class ContractMapping
 {
     // ---- Auth ----
     public static RegisterCommand ToCommand(this RegisterRequest r) => new(r.Email, r.Password, r.DisplayName, r.City, r.IsReseller);

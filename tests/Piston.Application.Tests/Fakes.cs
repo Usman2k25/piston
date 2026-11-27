@@ -1,5 +1,7 @@
 using Piston.Application.Common;
 using Piston.Application.Costs;
+using Piston.Application.Passports;
+using Piston.Application.Rentals;
 using Piston.Domain.Documents;
 using Piston.Domain.Passports;
 using Piston.Domain.Rentals;
@@ -55,6 +57,9 @@ internal sealed class FakeVehicleRepository : IVehicleRepository
 
     public Task<IReadOnlyList<Vehicle>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Vehicle>>(Items.Where(v => v.OwnerId == ownerId).ToList());
+
+    public Task<Vehicle?> GetByIdAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Items.FirstOrDefault(v => v.Id == vehicleId));
 
     public void Add(Vehicle vehicle) => Items.Add(vehicle);
 
@@ -173,37 +178,85 @@ internal sealed class FakeCostCacheInvalidator : ICostCacheInvalidator
     public void Invalidate(Guid ownerId, Guid vehicleId) => Invalidated.Add((ownerId, vehicleId));
 }
 
-/// <summary>Only what Phase 3 handlers touch (booking lookup for document links).</summary>
-internal sealed class FakeRentalRepository : IRentalRepository
+/// <summary>In-memory customers, settings and bookings. Ownership of bookings goes through the vehicles fake.</summary>
+internal sealed class FakeRentalRepository(FakeVehicleRepository vehicles) : IRentalRepository
 {
-    public Task<Customer?> GetCustomerForOwnerAsync(Guid customerId, Guid ownerId, CancellationToken cancellationToken = default) => Task.FromResult<Customer?>(null);
+    public List<Customer> Customers { get; } = [];
 
-    public Task<IReadOnlyList<Customer>> ListCustomersAsync(Guid ownerId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Customer>>([]);
+    public List<VehicleRentalSettings> Settings { get; } = [];
 
-    public Task<VehicleRentalSettings?> GetSettingsAsync(Guid vehicleId, CancellationToken cancellationToken = default) => Task.FromResult<VehicleRentalSettings?>(null);
+    public List<RentalBooking> Bookings { get; } = [];
 
-    public Task<RentalBooking?> GetBookingForOwnerAsync(Guid bookingId, Guid ownerId, CancellationToken cancellationToken = default) => Task.FromResult<RentalBooking?>(null);
+    private bool OwnsVehicle(Guid vehicleId, Guid ownerId) => vehicles.Items.Any(v => v.Id == vehicleId && v.OwnerId == ownerId);
 
-    public Task<IReadOnlyList<RentalBooking>> ListBookingsForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<RentalBooking>>([]);
+    public Task<Customer?> GetCustomerForOwnerAsync(Guid customerId, Guid ownerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Customers.FirstOrDefault(c => c.Id == customerId && c.OwnerId == ownerId));
+
+    public Task<IReadOnlyList<Customer>> ListCustomersAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Customer>>(Customers.Where(c => c.OwnerId == ownerId).ToList());
+
+    public Task<VehicleRentalSettings?> GetSettingsAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Settings.FirstOrDefault(s => s.VehicleId == vehicleId));
+
+    public Task<RentalBooking?> GetBookingForOwnerAsync(Guid bookingId, Guid ownerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Bookings.FirstOrDefault(b => b.Id == bookingId && OwnsVehicle(b.VehicleId, ownerId)));
+
+    public Task<IReadOnlyList<RentalBooking>> ListBookingsForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RentalBooking>>(Bookings.Where(b => b.VehicleId == vehicleId).ToList());
+
+    public Task<IReadOnlyList<RentalBooking>> ListBookingsForOwnerAsync(
+        Guid ownerId, Guid? vehicleId = null, Guid? customerId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RentalBooking>>(Bookings
+            .Where(b => OwnsVehicle(b.VehicleId, ownerId)
+                        && (vehicleId is null || b.VehicleId == vehicleId)
+                        && (customerId is null || b.CustomerId == customerId)
+                        && (from is null || b.EndDate > from)
+                        && (to is null || b.StartDate < to))
+            .ToList());
+
+    public Task<bool> CustomerHasBookingsAsync(Guid customerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Bookings.Any(b => b.CustomerId == customerId));
 
     public Task<IReadOnlyList<RentalBooking>> ListBlockingBookingsAsync(Guid vehicleId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<RentalBooking>>([]);
+        Task.FromResult<IReadOnlyList<RentalBooking>>(Bookings.Where(b => b.VehicleId == vehicleId && b.BlocksCalendar && b.Overlaps(from, to)).ToList());
 
-    public void Add(Customer customer)
+    public void Add(Customer customer) => Customers.Add(customer);
+
+    public void Add(VehicleRentalSettings settings) => Settings.Add(settings);
+
+    public void Add(RentalBooking booking) => Bookings.Add(booking);
+
+    public void Remove(Customer customer) => Customers.Remove(customer);
+}
+
+internal sealed class FakePdfGenerator : IPdfGenerator
+{
+    public List<object> Rendered { get; } = [];
+
+    public byte[] RentalAgreement(RentalAgreementModel model)
     {
+        Rendered.Add(model);
+        return "%PDF-agreement"u8.ToArray();
     }
 
-    public void Add(VehicleRentalSettings settings)
+    public byte[] Passport(PassportPdfModel model)
     {
-    }
-
-    public void Add(RentalBooking booking)
-    {
+        Rendered.Add(model);
+        return "%PDF-passport"u8.ToArray();
     }
 }
 
-/// <summary>Unused by Phase 2 handlers; here so the fake set is complete for later phases.</summary>
-internal sealed class FakePassportRepository : IPassportRepository
+internal sealed class FakeQrCodeGenerator : IQrCodeGenerator
+{
+    public byte[] Png(string text) => System.Text.Encoding.UTF8.GetBytes("QR:" + text);
+}
+
+internal sealed class FakeAppLinks : IAppLinks
+{
+    public string PassportUrl(string token) => $"https://piston.test/p/{token}";
+}
+
+internal sealed class FakePassportRepository(FakeVehicleRepository vehicles) : IPassportRepository
 {
     public List<PassportShare> Items { get; } = [];
 
@@ -215,6 +268,9 @@ internal sealed class FakePassportRepository : IPassportRepository
 
     public Task<IReadOnlyList<PassportShare>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PassportShare>>(Items.Where(p => p.VehicleId == vehicleId).ToList());
+
+    public Task<IReadOnlyList<PassportShare>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PassportShare>>(Items.Where(p => vehicles.Items.Any(v => v.Id == p.VehicleId && v.OwnerId == ownerId)).ToList());
 
     public void Add(PassportShare share) => Items.Add(share);
 }

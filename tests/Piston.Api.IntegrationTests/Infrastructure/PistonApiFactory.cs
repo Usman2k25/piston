@@ -107,6 +107,12 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
         await db.Database.ExecuteSqlAsync($"""
             DELETE FROM "AuditEvents" WHERE "UserId" IN (SELECT "Id" FROM "AspNetUsers" WHERE "Email" LIKE {pattern})
             """);
+        // Bookings first: Bookings → Customers is RESTRICT (a renter with history cannot be deleted), which
+        // Postgres checks before the Users → Vehicles → Bookings cascade would have removed them.
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM "RentalBookings" WHERE "CustomerId" IN (
+                SELECT c."Id" FROM "Customers" c JOIN "AspNetUsers" u ON u."Id" = c."OwnerId" WHERE u."Email" LIKE {pattern})
+            """);
         await db.Database.ExecuteSqlAsync($"""DELETE FROM "AspNetUsers" WHERE "Email" LIKE {pattern}""");
     }
 

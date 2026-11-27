@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.Configure<GroqOptions>(configuration.GetSection(GroqOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
 
         // ---- Database (Supabase Postgres + pgvector) ----
         var connectionString = configuration.GetConnectionString("Default") ?? string.Empty;
@@ -54,6 +55,11 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<ICostSummaryService, CachedCostSummaryService>();
         services.AddSingleton<ICostCacheInvalidator, MemoryCostCacheInvalidator>();
+
+        // ---- PDFs (QuestPDF), QR codes (QRCoder) and public links ----
+        services.AddSingleton<IPdfGenerator, Rendering.QuestPdfGenerator>();
+        services.AddSingleton<IQrCodeGenerator, Rendering.QrCoderGenerator>();
+        services.AddScoped<IAppLinks, Rendering.AppLinks>();
 
         // ---- Cross-cutting services ----
         services.TryAddSingleton(TimeProvider.System);

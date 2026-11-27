@@ -23,6 +23,9 @@ public sealed class VehicleRepository(PistonDbContext db) : IVehicleRepository
             .OrderByDescending(v => v.CreatedAt)
             .ToListAsync(cancellationToken);
 
+    public Task<Vehicle?> GetByIdAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        db.Vehicles.AsNoTracking().FirstOrDefaultAsync(v => v.Id == vehicleId, cancellationToken);
+
     public void Add(Vehicle vehicle) => db.Vehicles.Add(vehicle);
 
     public void Remove(Vehicle vehicle) => db.Vehicles.Remove(vehicle);
@@ -118,6 +121,38 @@ public sealed class RentalRepository(PistonDbContext db) : IRentalRepository
             .OrderByDescending(b => b.StartDate)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<RentalBooking>> ListBookingsForOwnerAsync(
+        Guid ownerId, Guid? vehicleId = null, Guid? customerId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken cancellationToken = default)
+    {
+        var query = db.RentalBookings.AsNoTracking()
+            .Include(b => b.Payments)
+            .Where(b => db.Vehicles.Any(v => v.Id == b.VehicleId && v.OwnerId == ownerId));
+        if (vehicleId is { } car)
+        {
+            query = query.Where(b => b.VehicleId == car);
+        }
+
+        if (customerId is { } customer)
+        {
+            query = query.Where(b => b.CustomerId == customer);
+        }
+
+        if (from is { } start)
+        {
+            query = query.Where(b => b.EndDate > start);
+        }
+
+        if (to is { } end)
+        {
+            query = query.Where(b => b.StartDate < end);
+        }
+
+        return await query.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.CreatedAt).ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> CustomerHasBookingsAsync(Guid customerId, CancellationToken cancellationToken = default) =>
+        db.RentalBookings.AnyAsync(b => b.CustomerId == customerId, cancellationToken);
+
     public async Task<IReadOnlyList<RentalBooking>> ListBlockingBookingsAsync(Guid vehicleId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
         await db.RentalBookings.AsNoTracking()
             .Where(b => b.VehicleId == vehicleId
@@ -131,6 +166,8 @@ public sealed class RentalRepository(PistonDbContext db) : IRentalRepository
     public void Add(VehicleRentalSettings settings) => db.VehicleRentalSettings.Add(settings);
 
     public void Add(RentalBooking booking) => db.RentalBookings.Add(booking);
+
+    public void Remove(Customer customer) => db.Customers.Remove(customer);
 }
 
 public sealed class PassportRepository(PistonDbContext db) : IPassportRepository
@@ -144,6 +181,12 @@ public sealed class PassportRepository(PistonDbContext db) : IPassportRepository
     public async Task<IReadOnlyList<PassportShare>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         await db.PassportShares.AsNoTracking()
             .Where(p => p.VehicleId == vehicleId)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PassportShare>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+        await db.PassportShares.AsNoTracking()
+            .Where(p => db.Vehicles.Any(v => v.Id == p.VehicleId && v.OwnerId == ownerId))
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(cancellationToken);
 

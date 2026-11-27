@@ -95,15 +95,48 @@ public class RentalBookingTests
     }
 
     [Fact]
-    public void Rental_income_counts_rent_and_extras_minus_refunds_but_not_deposits()
+    public void Rental_income_counts_rent_and_extras_but_not_deposits_and_refunds_come_from_the_deposit_first()
     {
         var booking = Booking(1, 4);
         var day = new DateOnly(2026, 12, 1);
         booking.AddPayment(day, Money.Of(20_000), PaymentMethod.Cash, PaymentKind.Deposit, null, Now);
         booking.AddPayment(day, Money.Of(24_000), PaymentMethod.Cash, PaymentKind.Rent, null, Now);
         booking.AddPayment(day, Money.Of(2_000), PaymentMethod.BankTransfer, PaymentKind.Extra, "IBFT 123", Now);
-        booking.AddPayment(day, Money.Of(1_000), PaymentMethod.Cash, PaymentKind.Refund, null, Now);
+        booking.AddPayment(day, Money.Of(20_000), PaymentMethod.Cash, PaymentKind.Refund, null, Now); // deposit back
 
-        Assert.Equal(25_000m, CostCalculator.RentalIncome(booking.Payments));
+        var ledger = RentalLedger.For(booking);
+
+        Assert.Equal(26_000m, CostCalculator.RentalIncome([booking]));
+        Assert.Equal(Money.Zero, ledger.DepositHeld);
+        Assert.Equal(-2_000m, ledger.BalanceDue); // charged 24,000, received 26,000 (the extra was not charged)
+    }
+
+    [Fact]
+    public void A_refund_larger_than_the_deposit_reduces_income()
+    {
+        var booking = Booking(1, 4);
+        var day = new DateOnly(2026, 12, 1);
+        booking.AddPayment(day, Money.Of(10_000), PaymentMethod.Cash, PaymentKind.Deposit, null, Now);
+        booking.AddPayment(day, Money.Of(24_000), PaymentMethod.Cash, PaymentKind.Rent, null, Now);
+        booking.AddPayment(day, Money.Of(18_000), PaymentMethod.Cash, PaymentKind.Refund, null, Now);
+
+        var ledger = RentalLedger.For(booking);
+
+        Assert.Equal(16_000m, ledger.Income);   // 24,000 − (18,000 − 10,000)
+        Assert.Equal(8_000m, ledger.BalanceDue); // 24,000 charged − 16,000 kept
+    }
+
+    [Fact]
+    public void Balance_due_is_total_minus_income_and_the_deposit_is_held()
+    {
+        var booking = Booking(1, 4); // 3 days × 8,000
+        var day = new DateOnly(2026, 12, 1);
+        booking.AddPayment(day, Money.Of(20_000), PaymentMethod.Cash, PaymentKind.Deposit, null, Now);
+        booking.AddPayment(day, Money.Of(10_000), PaymentMethod.Cash, PaymentKind.Rent, null, Now);
+
+        var ledger = RentalLedger.For(booking);
+
+        Assert.Equal(14_000m, ledger.BalanceDue);
+        Assert.Equal(Money.Of(20_000), ledger.DepositHeld);
     }
 }

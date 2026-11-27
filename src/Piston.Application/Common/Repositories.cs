@@ -17,6 +17,12 @@ public interface IVehicleRepository
 
     Task<IReadOnlyList<Vehicle>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// A car without an owner check. Only for the public passport, after its token has been verified;
+    /// every owner-facing handler uses <see cref="GetForOwnerAsync"/>.
+    /// </summary>
+    Task<Vehicle?> GetByIdAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
     void Add(Vehicle vehicle);
 
     void Remove(Vehicle vehicle);
@@ -72,6 +78,12 @@ public interface IRentalRepository
 
     Task<IReadOnlyList<RentalBooking>> ListBookingsForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default);
 
+    /// <summary>The owner's bookings (with payments), optionally for one car, one customer and/or touching [from, to). Newest first.</summary>
+    Task<IReadOnlyList<RentalBooking>> ListBookingsForOwnerAsync(
+        Guid ownerId, Guid? vehicleId = null, Guid? customerId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken cancellationToken = default);
+
+    Task<bool> CustomerHasBookingsAsync(Guid customerId, CancellationToken cancellationToken = default);
+
     /// <summary>Confirmed/checked-out bookings of a car that touch [from, to): used for overlap checks and the calendar.</summary>
     Task<IReadOnlyList<RentalBooking>> ListBlockingBookingsAsync(Guid vehicleId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
@@ -80,6 +92,8 @@ public interface IRentalRepository
     void Add(VehicleRentalSettings settings);
 
     void Add(RentalBooking booking);
+
+    void Remove(Customer customer);
 }
 
 public interface IPassportRepository
@@ -89,6 +103,9 @@ public interface IPassportRepository
     Task<PassportShare?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PassportShare>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Every share of every car the owner has, newest first.</summary>
+    Task<IReadOnlyList<PassportShare>> ListForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
 
     void Add(PassportShare share);
 }

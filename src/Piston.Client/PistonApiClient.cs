@@ -24,6 +24,19 @@ public abstract class PistonApiClient(HttpClient http)
         return await ReadAsync<T>(response, cancellationToken);
     }
 
+    /// <summary>GET that may legitimately answer 204 No Content (e.g. "not set yet"): null then.</summary>
+    protected async Task<T?> GetOrNullAsync<T>(string path, CancellationToken cancellationToken = default)
+        where T : class
+    {
+        using var response = await Http.GetAsync(path, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        return await ReadAsync<T>(response, cancellationToken);
+    }
+
     protected async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest body, CancellationToken cancellationToken = default)
     {
         using var response = await Http.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);

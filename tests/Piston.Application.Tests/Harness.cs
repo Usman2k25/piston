@@ -24,7 +24,14 @@ internal sealed class Harness
 
     public FakeCostCacheInvalidator CostCache { get; } = new();
 
-    public FakeRentalRepository Rentals { get; } = new();
+    public FakeRentalRepository Rentals => _rentals ??= new FakeRentalRepository(Vehicles);
+
+    public FakePassportRepository Passports => _passports ??= new FakePassportRepository(Vehicles);
+
+    public FakePdfGenerator Pdf { get; } = new();
+
+    private FakeRentalRepository? _rentals;
+    private FakePassportRepository? _passports;
 
     public FakeAuditLog Audit { get; } = new();
 
