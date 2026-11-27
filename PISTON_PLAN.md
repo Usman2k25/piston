@@ -382,6 +382,11 @@ dotnet run --project src/Piston.Api --launch-profile http          # http://loca
 Afterwards empty `src/Piston.Api/wwwroot` again (keep `.gitkeep`) and rebuild the API; its
 contents are git-ignored.
 
+**Passport links and QR codes** point to `App:PublicWebUrl` + `/p/{token}`. In development the
+launch profiles set it to the Web app (`http://localhost:5090`). When the API serves the PWA (Docker,
+Render) leave it empty: the API then uses its own public address. To open a QR code on a phone, the
+link must be reachable from the phone, i.e. the deployed URL (Phase 7).
+
 **Database migrations** (`dotnet-ef` is a local tool: run `dotnet tool restore` once):
 ```
 dotnet ef migrations add <Name> --project src/Piston.Infrastructure --startup-project src/Piston.Api --output-dir Persistence/Migrations
