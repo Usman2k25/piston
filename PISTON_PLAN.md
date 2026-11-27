@@ -96,9 +96,9 @@ lookups, OBD diagnostics, AI certifying a car's condition, multi-staff dealer ac
 | PDF output | `QuestPDF` (Community licence) | Passport + rental agreement PDFs |
 | QR | `QRCoder` | Passport QR |
 | Validation | `FluentValidation` | Clean validators in Application |
-| Tests | xUnit + FluentAssertions-free plain asserts + `WebApplicationFactory` + `Testcontainers.PostgreSql` (pgvector image) | Required; real Postgres in tests |
-| Container | Dockerfile (multi-stage) for API (also serves the PWA files) | Required |
-| Hosting | Render free web service (Docker) for API + PWA; Supabase free project for DB/storage | Free; one public URL |
+| Tests | xUnit (plain asserts) + `WebApplicationFactory`; integration tests run against a separate free **Supabase test project** (`piston-test`), reset by the test fixture | Required; real Postgres in tests without needing Docker on Windows |
+| Container | Dockerfile (multi-stage) for API (also serves the PWA files). Written early, **built and run on the Mac at the very end** (see 6.1) | Required; Docker Desktop doesn't install on this Windows build |
+| Hosting | Render free web service (Render builds the Dockerfile itself from GitHub) for API + PWA; Supabase free project for DB/storage | Free; one public URL; no local Docker needed to deploy |
 
 ## 3. Architecture
 
@@ -232,11 +232,12 @@ Each phase lists: goal, work, done-when, what you do. Order matters; don't skip 
 
 ### Phase 0 — Setup (you, ~1 hour, before Claude codes)
 You do these (Claude walks through each step when asked):
-1. Visual Studio 2022/2026 with workloads: ASP.NET & web, .NET MAUI (includes Android SDK + emulator). Docker Desktop running. Git installed and signed in to GitHub (`gh auth login`).
+1. Visual Studio 2022/2026 with workloads: ASP.NET & web, .NET MAUI (includes Android SDK + emulator). **No Docker on Windows** (this Windows 10 build is too old for Docker Desktop); Docker happens on the Mac in Phase 8. Git installed and signed in to GitHub (`gh auth login`).
 2. Supabase: create project (region close to Pakistan, e.g. Singapore/Mumbai). Save the DB password. Copy the **Session pooler** connection string (Connect → Session pooler, port 5432; the direct connection is IPv6-only). In SQL editor run `create extension if not exists vector;`. Storage → create **private** bucket `documents`. Copy Project URL and `service_role` key.
+   Also create a second free project `piston-test` (same region), run the same `create extension` there, and copy its Session pooler string: integration tests use it instead of Docker.
 3. Groq: create an API key at https://console.groq.com/keys.
 4. Give these to Claude only through `dotnet user-secrets` commands Claude prints (never paste into committed files).
-Claude checks: `dotnet --list-sdks`, `dotnet workload list`, `docker version`.
+Claude checks: `dotnet --list-sdks`, `dotnet workload list`.
 
 ### Phase 1 — Solution skeleton and architecture (Day 1)
 - Create `Piston.sln` with all projects from 3.1, references exactly as 3.2, `Directory.Build.props` (nullable, implicit usings, warnings as errors for new code), `.editorconfig`, `.gitignore`.
@@ -244,9 +245,9 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`, `docker version`.
 - SharedUI: MudBlazor theme (Piston brand: dark graphite + piston-orange accent), main layout, nav (Dashboard, Vehicles, Rentals, Customers, Passports, AI Assistant, Settings), placeholder pages. Mobile and Web both render it.
 - Client: `PistonApiClient` base with typed clients registered via `AddPistonClient(baseUrl)`.
 - Tests projects + one architecture test (dependency rule) + one trivial domain test.
-- Dockerfile (multi-stage, builds API + publishes Web into `wwwroot`), `docker build` works.
+- Dockerfile (multi-stage, builds API + publishes Web into `wwwroot`) and `.dockerignore` are written now but **not built on Windows**; they are built and run on the Mac in Phase 8.
 - Docs: `ARCHITECTURE.md` (Mermaid layer diagram, dependency rule, SOLID table), `ERD.md` (Mermaid ER).
-- Done when: solution builds, Web and Mobile (Windows) open showing the shell, Swagger loads, `docker build` succeeds, tests pass, pushed.
+- Done when: solution builds, Web and Mobile (Windows) open showing the shell, Swagger loads, tests pass, pushed.
 
 ### Phase 2 — Domain, database and authentication (Day 1–2)
 - Domain: all entities from section 4 with behaviour (e.g. `Vehicle.RecordSale()`, `Vehicle.ChangeStatus()`, `RentalBooking.CheckOut()/Return()` with state checks, `OdometerReading` rollback flag), value objects (`Money` in PKR, `Kilometres`), enums, calculators.
@@ -287,12 +288,25 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`, `docker version`.
 - Done when: viva demos work — ask last oil change (cites record), ask what a radiator does (cites knowledge doc), combined question, buyer analysis of a passport, invoice → draft → confirm; tests use a fake `IAiChatService`, pushed.
 
 ### Phase 7 — Tests, deployment, real users, viva prep (Day 6–7)
-- Tests: finish domain tests (calculations, booking rules, odometer, passport expiry), application tests with fakes (ownership, validation, cache invalidation, AI draft not saved before confirm), API integration tests with Testcontainers (auth, 404 on other user's vehicle, fuel POST valid/invalid, revoke, sync idempotency, overlap). `dotnet test` all green; screenshot of the run in `docs/`.
-- Deploy: push image via Render (Docker, env vars for secrets), check HTTPS URL, PWA installable from Chrome, mobile app pointed at production URL, Android APK built (`dotnet publish -f net10.0-android -c Release`) for testers; Windows build for the demo laptop.
+- Tests: finish domain tests (calculations, booking rules, odometer, passport expiry), application tests with fakes (ownership, validation, cache invalidation, AI draft not saved before confirm), API integration tests against the `piston-test` Supabase project (auth, 404 on other user's vehicle, fuel POST valid/invalid, revoke, sync idempotency, overlap). `dotnet test` all green; screenshot of the run in `docs/`.
+- Deploy: connect the GitHub repo to Render; Render builds the Dockerfile on its own servers (no local Docker needed), secrets as env vars. If the Render build fails, read its build log and fix the Dockerfile. Check HTTPS URL, PWA installable from Chrome, mobile app pointed at production URL, Android APK built (`dotnet publish -f net10.0-android -c Release`) for testers; Windows build for the demo laptop.
 - Demo data: seed script creating a realistic demo account (3 cars: one sold with profit, one rented with bookings, one in preparation; 6 months of records).
 - Real users: 5 testers (car owners/resellers), task list from the guideline, feedback form in `docs/USER_TESTING.md` (task, time, confusion, bug), fix log.
-- `docs/VIVA.md`: 2-minute pitch, architecture walk-through script, where each of the 10 mandatory features lives (file paths), SOLID evidence, Q&A list, backup plan (local API + Docker + screenshots if hosting fails).
-- Done when: checklist below all ticked, pushed, tagged `v1.0`.
+- `docs/VIVA.md`: 2-minute pitch, architecture walk-through script, where each of the 10 mandatory features lives (file paths), SOLID evidence, Q&A list, backup plan (local API on Windows + Docker on the Mac + screenshots if hosting fails).
+- Done when: everything except Docker is ticked, pushed.
+
+### Phase 8 — Docker on the Mac (the very end)
+Docker Desktop won't install on this Windows 10 build, so Docker is done last, on the Mac.
+1. On the Mac: install Docker Desktop (Apple Silicon or Intel build to match the Mac), `git clone https://github.com/Usman2k25/piston.git`.
+2. Create a `.env` file next to the Dockerfile (never committed) with the same secrets as user-secrets: connection string, Supabase URL + service key, Groq key, JWT key.
+3. Build and run:
+   `docker build -t piston-api -f src/Piston.Api/Dockerfile .`
+   `docker run --env-file .env -p 8080:8080 piston-api`
+   Open `http://localhost:8080/swagger` and `http://localhost:8080` (PWA).
+   On an Apple Silicon Mac, the image for any amd64 host is built with `docker build --platform linux/amd64 …`; for the local demo the native build is fine.
+4. Fix anything that fails (usually file paths in the Dockerfile or the ONNX model not copied), push fixes from the Mac.
+5. Screenshots of `docker build`, `docker ps` and the running app go into `docs/` for the viva.
+- Done when: the container runs on the Mac and serves Swagger + PWA, screenshots saved, checklist in section 7 fully ticked, pushed, tagged `v1.0`.
 
 ## 7. Mandatory feature checklist (where each lives)
 
@@ -306,19 +320,20 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`, `docker version`.
 | 6 | Auth (signup, login, roles, JWT) | `Infrastructure/Identity`, `Api/Auth` |
 | 7 | SignalR | `Api/Hubs/NotificationsHub.cs`, `Client/NotificationService.cs` |
 | 8 | Semantic Kernel + RAG | `Infrastructure/Ai`, `Application/Ai` |
-| 9 | Docker | `Piston.Api/Dockerfile` |
+| 9 | Docker | `Piston.Api/Dockerfile` (built on Render + run on the Mac, Phase 8) |
 | 10 | xUnit + API tests | `tests/` |
 
 ## 8. Risks and fallbacks
 
 | Risk | Fallback |
 |---|---|
-| Supabase connection/IPv6 issues | Use Session pooler string; else local Postgres in Docker (`pgvector/pgvector` image) and reconnect later |
+| Supabase connection/IPv6 issues | Use Session pooler string; else try the Transaction pooler (port 6543, `No Reset On Close=true;Max Auto Prepare=0`) |
+| No Docker on Windows | Integration tests use the `piston-test` Supabase project; Render builds the image; local Docker run happens on the Mac in Phase 8 |
 | MAUI Android build problems | Demo on Windows MAUI target; APK later |
 | Groq rate limits / model removed | Model names in config; per-user rate limit; fake AI mode shows rule-based facts |
 | ONNX embedding setup issues | Fall back to PostgreSQL full-text search for retrieval (documented limitation) |
-| Render free tier sleeps | Open the URL 1 min before the demo; local Docker as backup |
+| Render free tier sleeps | Open the URL 1 min before the demo; local API on Windows or Docker on the Mac as backup |
 | Time runs out | Cut order: quotation compare (not planned) → buyer AI → invoice photo (keep PDF) → rental calendar view. Never cut architecture or the 10 mandatory features |
 
 ## 9. How to run (filled in during Phase 1)
-Commands for user-secrets, migrations, running API/Web/Mobile, tests and Docker go here.
+Commands for user-secrets, migrations, running API/Web/Mobile, tests go here; Docker commands are in Phase 8.
