@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Piston.Client;
 
@@ -10,7 +11,10 @@ namespace Piston.Client;
 /// </summary>
 public abstract class PistonApiClient(HttpClient http)
 {
-    protected static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    protected static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }, // enums travel as names, same as the API
+    };
 
     protected HttpClient Http { get; } = http;
 
@@ -24,6 +28,13 @@ public abstract class PistonApiClient(HttpClient http)
     {
         using var response = await Http.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
         return await ReadAsync<TResponse>(response, cancellationToken);
+    }
+
+    /// <summary>POST whose success response has no body (204).</summary>
+    protected async Task PostAsync<TRequest>(string path, TRequest body, CancellationToken cancellationToken = default)
+    {
+        using var response = await Http.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     protected async Task<TResponse> PutAsync<TRequest, TResponse>(string path, TRequest body, CancellationToken cancellationToken = default)

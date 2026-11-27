@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Piston.Client;
+using Piston.Client.Auth;
+using Piston.Mobile.Auth;
 using Piston.SharedUI;
 
 namespace Piston.Mobile;
@@ -14,6 +16,7 @@ public static class MauiProgram
             .ConfigureFonts(fonts => fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular"));
 
         builder.Services.AddMauiBlazorWebView();
+        builder.Services.AddSingleton<ITokenStore, SecureTokenStore>(); // before AddPistonClient
         builder.Services.AddPistonUi();
         builder.Services.AddPistonClient(ApiBaseUrl());
 

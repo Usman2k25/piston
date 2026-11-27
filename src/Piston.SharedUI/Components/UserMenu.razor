@@ -1,0 +1,35 @@
+@* App-bar account menu: the signed-in user's name and a sign-out item. *@
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ActivatorContent Context="menu">
+                @* A custom activator must open the menu itself (MudBlazor 9). *@
+                <button type="button" class="piston-avatar-button" aria-label="Account menu" @onclick="menu.ToggleAsync">
+                    <MudAvatar Size="Size.Small" Color="Color.Primary" Class="ml-2">
+                        @Initial(auth.User.Identity?.Name)
+                    </MudAvatar>
+                </button>
+            </ActivatorContent>
+            <ChildContent>
+                <MudText Typo="Typo.subtitle2" Class="px-4 pt-2">@auth.User.Identity?.Name</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="px-4 pb-2">@auth.User.FindFirst("email")?.Value</MudText>
+                <MudDivider />
+                <MudMenuItem Icon="@Icons.Material.Outlined.Settings" Href="settings">Settings</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">Sign out</MudMenuItem>
+            </ChildContent>
+        </MudMenu>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private static string Initial(string? name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
+
+    private async Task SignOutAsync()
+    {
+        await Session.LogoutAsync();
+        Navigation.NavigateTo("login", replace: true);
+    }
+}

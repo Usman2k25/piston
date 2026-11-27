@@ -1,0 +1,84 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · Piston</PageTitle>
+
+<MudPaper Outlined Class="pa-6">
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-1">Sign in</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Your cars, records and rentals in one place.</MudText>
+
+    <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
+                          Variant="Variant.Outlined" autocomplete="username" />
+            <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password" InputType="InputType.Password"
+                          Variant="Variant.Outlined" autocomplete="current-password" />
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense>@_error</MudAlert>
+            }
+
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                       Disabled="_busy" FullWidth>
+                @(_busy ? "Signing in…" : "Sign in")
+            </MudButton>
+            <MudText Typo="Typo.body2" Align="Align.Center">
+                New to Piston? <MudLink Href="@RegisterHref">Create an account</MudLink>
+            </MudText>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private readonly LoginModel _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private string RegisterHref => string.IsNullOrEmpty(ReturnUrl) ? "register" : $"register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Session.LoginAsync(_model.Email, _model.Password);
+            Navigation.NavigateTo(SafeReturnUrl(ReturnUrl), replace: true);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = "Could not reach the server. Check your connection and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Only local paths: a crafted ?returnUrl=https://evil.example must not redirect away.</summary>
+    internal static string SafeReturnUrl(string? url) =>
+        string.IsNullOrEmpty(url) || url.Contains("://", StringComparison.Ordinal) || url.StartsWith("//", StringComparison.Ordinal)
+            ? string.Empty
+            : url.TrimStart('/');
+
+    private sealed class LoginModel
+    {
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

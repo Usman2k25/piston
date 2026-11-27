@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
+using Piston.SharedUI.Auth;
 
 namespace Piston.SharedUI;
 
@@ -9,6 +11,9 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddPistonUi(this IServiceCollection services)
     {
         services.AddMudServices();
+        services.AddAuthorizationCore();
+        services.AddCascadingAuthenticationState();
+        services.AddScoped<AuthenticationStateProvider, PistonAuthStateProvider>();
         return services;
     }
 }

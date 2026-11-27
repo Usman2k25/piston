@@ -1,0 +1,21 @@
+@* Centred card layout for the sign-in and sign-up pages (no navigation drawer). *@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="piston-auth-page">
+    <div class="piston-auth-card">
+        <div class="piston-brand mb-6">
+            <span class="piston-brand-mark" aria-hidden="true"></span>
+            <MudText Typo="Typo.h5" Class="piston-brand-text">Piston</MudText>
+        </div>
+        @Body
+    </div>
+</div>
+
+@code {
+    private readonly MudTheme _theme = PistonTheme.Create();
+}

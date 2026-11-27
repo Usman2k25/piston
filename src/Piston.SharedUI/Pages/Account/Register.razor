@@ -1,0 +1,99 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@inject AuthSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Create account · Piston</PageTitle>
+
+<MudPaper Outlined Class="pa-6">
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-1">Create your account</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Free for owners and resellers.</MudText>
+
+    <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_model.DisplayName" For="() => _model.DisplayName" Label="Your name"
+                          Variant="Variant.Outlined" autocomplete="name" />
+            <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
+                          Variant="Variant.Outlined" autocomplete="username" />
+            <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password" InputType="InputType.Password"
+                          HelperText="At least 8 characters with a letter and a digit." Variant="Variant.Outlined"
+                          autocomplete="new-password" />
+            <MudTextField @bind-Value="_model.City" For="() => _model.City" Label="City (optional)" Variant="Variant.Outlined" />
+            <MudSwitch @bind-Value="_model.IsReseller" Color="Color.Primary" Label="I buy and sell cars (reseller)" />
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense>
+                    @_error
+                    @foreach (var line in _fieldErrors)
+                    {
+                        <div>@line</div>
+                    }
+                </MudAlert>
+            }
+
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                       Disabled="_busy" FullWidth>
+                @(_busy ? "Creating account…" : "Create account")
+            </MudButton>
+            <MudText Typo="Typo.body2" Align="Align.Center">
+                Already have an account? <MudLink Href="login">Sign in</MudLink>
+            </MudText>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private readonly RegisterModel _model = new();
+    private string? _error;
+    private IReadOnlyList<string> _fieldErrors = [];
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        _fieldErrors = [];
+        try
+        {
+            await Session.RegisterAsync(new RegisterRequest(_model.Email, _model.Password, _model.DisplayName, _model.City, _model.IsReseller));
+            Navigation.NavigateTo(Login.SafeReturnUrl(ReturnUrl), replace: true);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _fieldErrors = ex.Errors.SelectMany(e => e.Value).ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = "Could not reach the server. Check your connection and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required, StringLength(100)]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required, MinLength(8, ErrorMessage = "Use at least 8 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [StringLength(60)]
+        public string? City { get; set; }
+
+        public bool IsReseller { get; set; }
+    }
+}
