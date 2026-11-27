@@ -1,16 +1,22 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.OpenApi;
+using Piston.Api.Auth;
 using Piston.Api.Middleware;
 using Piston.Application;
 using Piston.Infrastructure;
+using Piston.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Composition root: every layer registers its own services ----
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddPistonAuthentication(builder.Configuration);
 
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -20,13 +26,28 @@ builder.Services.AddSwaggerGen(options =>
     {
         options.IncludeXmlComments(xml);
     }
+
+    // "Authorize" button in Swagger UI: paste the access token from /api/auth/login.
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token from POST /api/auth/login",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+    });
 });
 
-// Unhandled exceptions -> RFC 7807 ProblemDetails (one place, see GlobalExceptionHandler).
+// Exceptions -> RFC 7807 ProblemDetails. Broken business rules -> 409, anything else -> 500.
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-builder.Services.AddHealthChecks(); // Database check is added in Phase 2.
+// /health = the process is up; /health/ready = the database answers too.
+builder.Services.AddHealthChecks().AddDbContextCheck<PistonDbContext>("database", tags: ["ready"]);
 
 // During development the Web PWA runs on its own port and calls the API cross-origin.
 const string DevClientsPolicy = "DevClients";
@@ -35,6 +56,13 @@ builder.Services.AddCors(options => options.AddPolicy(DevClientsPolicy, policy =
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+
+// Seed roles/admin/reference data (and optionally migrate) when a database is configured.
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Default"))
+    && builder.Configuration.GetValue("Database:InitialiseOnStartup", true))
+{
+    await app.Services.InitialiseDatabaseAsync(builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", false));
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -53,9 +81,11 @@ app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
 
 app.UseCors(DevClientsPolicy);
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapControllers();
 
 // Unknown /api/* routes must be a JSON 404, never the PWA's index.html.
