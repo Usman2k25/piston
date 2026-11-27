@@ -1,6 +1,15 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Piston.Application.Auth;
+using Piston.Application.Common;
+using Piston.Infrastructure.Identity;
 using Piston.Infrastructure.Options;
+using Piston.Infrastructure.Persistence;
+using Piston.Infrastructure.Persistence.Repositories;
+using Piston.Infrastructure.Services;
 
 namespace Piston.Infrastructure;
 
@@ -8,14 +17,71 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Wires every port (interface) declared in Application to its technical implementation.
-    /// Called once from the API's Program.cs (the composition root).
+    /// Called once from the API's Program.cs (the composition root). This is where Dependency
+    /// Inversion pays off: handlers ask for IVehicleRepository and get the EF Core one here.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<SupabaseOptions>(configuration.GetSection(SupabaseOptions.SectionName));
         services.Configure<GroqOptions>(configuration.GetSection(GroqOptions.SectionName));
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
 
-        // Phase 2 adds: PistonDbContext, repositories, UnitOfWork, CurrentUser, SystemClock, AuditLog.
+        // ---- Database (Supabase Postgres + pgvector) ----
+        var connectionString = configuration.GetConnectionString("Default") ?? string.Empty;
+        services.AddDbContext<PistonDbContext>(options => options.UseNpgsql(connectionString, npgsql =>
+        {
+            npgsql.UseVector();
+            npgsql.MigrationsAssembly(typeof(PistonDbContext).Assembly.GetName().Name);
+            npgsql.EnableRetryOnFailure(maxRetryCount: 3); // the pooler can drop a connection now and then
+        }));
+        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<PistonDbContext>());
+
+        services.AddScoped<IVehicleRepository, VehicleRepository>();
+        services.AddScoped<IRecordRepository, RecordRepository>();
+        services.AddScoped<IRentalRepository, RentalRepository>();
+        services.AddScoped<IPassportRepository, PassportRepository>();
+        services.AddScoped<IReferenceDataRepository, ReferenceDataRepository>();
+
+        // ---- Cross-cutting services ----
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<IAuditLog, AuditLog>();
+
+        // ---- Accounts: Identity (users, roles, password hashing, lockout) + JWT ----
+        services.AddIdentityCore<AppUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireLowercase = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<PistonDbContext>();
+
+        services.AddSingleton<JwtTokenService>();
+        services.AddScoped<IAuthService, IdentityAuthService>();
+        services.AddScoped<DatabaseSeeder>();
+
         return services;
+    }
+
+    /// <summary>
+    /// Run at start-up: optionally applies pending migrations, then seeds roles, admin and reference data.
+    /// </summary>
+    public static async Task InitialiseDatabaseAsync(this IServiceProvider services, bool applyMigrations, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        if (applyMigrations)
+        {
+            await scope.ServiceProvider.GetRequiredService<PistonDbContext>().Database.MigrateAsync(cancellationToken);
+        }
+
+        await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(cancellationToken);
     }
 }
