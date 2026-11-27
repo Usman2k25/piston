@@ -96,7 +96,7 @@ lookups, OBD diagnostics, AI certifying a car's condition, multi-staff dealer ac
 | PDF output | `QuestPDF` (Community licence) | Passport + rental agreement PDFs |
 | QR | `QRCoder` | Passport QR |
 | Validation | `FluentValidation` | Clean validators in Application |
-| Tests | xUnit (plain asserts) + `WebApplicationFactory`; integration tests run against a separate free **Supabase test project** (`piston-test`), reset by the test fixture | Required; real Postgres in tests without needing Docker on Windows |
+| Tests | xUnit (plain asserts) + `WebApplicationFactory`; integration tests run against the main Supabase project, creating and then deleting only `@test.piston` accounts (a separate test project is optional) | Required; real Postgres in tests without needing Docker on Windows |
 | Container | Dockerfile (multi-stage) for API (also serves the PWA files). Written early, **built and run on the Mac at the very end** (see 6.1) | Required; Docker Desktop doesn't install on this Windows build |
 | Hosting | Render free web service (Render builds the Dockerfile itself from GitHub) for API + PWA; Supabase free project for DB/storage | Free; one public URL; no local Docker needed to deploy |
 
@@ -234,7 +234,7 @@ Each phase lists: goal, work, done-when, what you do. Order matters; don't skip 
 You do these (Claude walks through each step when asked):
 1. Visual Studio 2022/2026 with workloads: ASP.NET & web, .NET MAUI (includes Android SDK + emulator). **No Docker on Windows** (this Windows 10 build is too old for Docker Desktop); Docker happens on the Mac in Phase 8. Git installed and signed in to GitHub (`gh auth login`).
 2. Supabase: create project (region close to Pakistan, e.g. Singapore/Mumbai). Save the DB password. Copy the **Session pooler** connection string (Connect → Session pooler, port 5432; the direct connection is IPv6-only). In SQL editor run `create extension if not exists vector;`. Storage → create **private** bucket `documents`. Copy Project URL and `service_role` key.
-   Also create a second free project `piston-test` (same region), run the same `create extension` there, and copy its Session pooler string: integration tests use it instead of Docker.
+   (Optional) a second project for tests; not needed: tests run safely against the main project.
 3. Groq: create an API key at https://console.groq.com/keys.
 4. Give these to Claude only through `dotnet user-secrets` commands Claude prints (never paste into committed files).
 Claude checks: `dotnet --list-sdks`, `dotnet workload list`.
@@ -288,7 +288,7 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`.
 - Done when: viva demos work — ask last oil change (cites record), ask what a radiator does (cites knowledge doc), combined question, buyer analysis of a passport, invoice → draft → confirm; tests use a fake `IAiChatService`, pushed.
 
 ### Phase 7 — Tests, deployment, real users, viva prep (Day 6–7)
-- Tests: finish domain tests (calculations, booking rules, odometer, passport expiry), application tests with fakes (ownership, validation, cache invalidation, AI draft not saved before confirm), API integration tests against the `piston-test` Supabase project (auth, 404 on other user's vehicle, fuel POST valid/invalid, revoke, sync idempotency, overlap). `dotnet test` all green; screenshot of the run in `docs/`.
+- Tests: finish domain tests (calculations, booking rules, odometer, passport expiry), application tests with fakes (ownership, validation, cache invalidation, AI draft not saved before confirm), API integration tests against Supabase (auth, 404 on other user's vehicle, fuel POST valid/invalid, revoke, sync idempotency, overlap). `dotnet test` all green; screenshot of the run in `docs/`.
 - Deploy: connect the GitHub repo to Render; Render builds the Dockerfile on its own servers (no local Docker needed), secrets as env vars. If the Render build fails, read its build log and fix the Dockerfile. Check HTTPS URL, PWA installable from Chrome, mobile app pointed at production URL, Android APK built (`dotnet publish -f net10.0-android -c Release`) for testers; Windows build for the demo laptop.
 - Demo data: seed script creating a realistic demo account (3 cars: one sold with profit, one rented with bookings, one in preparation; 6 months of records).
 - Real users: 5 testers (car owners/resellers), task list from the guideline, feedback form in `docs/USER_TESTING.md` (task, time, confusion, bug), fix log.
@@ -328,7 +328,7 @@ Docker Desktop won't install on this Windows 10 build, so Docker is done last, o
 | Risk | Fallback |
 |---|---|
 | Supabase connection/IPv6 issues | Use Session pooler string; else try the Transaction pooler (port 6543, `No Reset On Close=true;Max Auto Prepare=0`) |
-| No Docker on Windows | Integration tests use the `piston-test` Supabase project; Render builds the image; local Docker run happens on the Mac in Phase 8 |
+| No Docker on Windows | Integration tests run against Supabase (no Docker needed); Render builds the image; local Docker run happens on the Mac in Phase 8 |
 | MAUI Android build problems | Demo on Windows MAUI target; APK later |
 | Groq rate limits / model removed | Model names in config; per-user rate limit; fake AI mode shows rule-based facts |
 | ONNX embedding setup issues | Fall back to PostgreSQL full-text search for retrieval (documented limitation) |
@@ -351,10 +351,11 @@ dotnet user-secrets set "Jwt:Key" "<random string, 32+ chars>" --project src/Pis
 dotnet user-secrets set "Seed:AdminEmail" "admin@piston.local" --project src/Piston.Api
 dotnet user-secrets set "Seed:AdminPassword" "<admin password>" --project src/Piston.Api
 ```
-Integration tests use the separate `piston-test` project (they wipe its data; the fixture refuses
-to run against the main database). Without it the database tests are skipped, not failed:
+Integration tests use the API's own connection string (the main database) with no extra setup.
+There they never empty anything: they only create accounts ending in `@test.piston` and delete them
+before and after the run. To use a separate, disposable database instead (emptied before each run):
 ```
-dotnet user-secrets set "ConnectionStrings:Test" "<piston-test session pooler string>" --project tests/Piston.Api.IntegrationTests
+dotnet user-secrets set "ConnectionStrings:Test" "<other session pooler string>" --project tests/Piston.Api.IntegrationTests
 ```
 
 **Build and test**

@@ -15,7 +15,7 @@
   `ITokenStore` (SecureStorage on mobile, localStorage on web), login/register pages, account menu,
   and every page now requires sign-in.
 - **Tests**: 45 domain, 16 application, 16 architecture, 17 API tests (10 of them need the
-  `piston-test` database and are skipped until it is configured).
+  database; they run against the main Supabase project without deleting any real data).
 
 ## Files worth knowing
 
@@ -50,7 +50,7 @@
 | `SharedUI/Auth/PistonAuthStateProvider.cs` | Tells Blazor who is signed in (drives `[Authorize]` pages) |
 | `SharedUI/Pages/Account/Login.razor`, `Register.razor` | The forms; safe `returnUrl` handling |
 | `Web/Auth/BrowserTokenStore.cs`, `Mobile/Auth/SecureTokenStore.cs` | Platform token storage |
-| `tests/Piston.Api.IntegrationTests/Infrastructure/*` | Test host; DB fixture that migrates + empties `piston-test` and refuses to touch the main DB |
+| `tests/Piston.Api.IntegrationTests/Infrastructure/*` | Test host; DB fixture: on the main DB it only creates and deletes `@test.piston` accounts; on a separate DB it empties every table first |
 
 ## How a request flows
 
@@ -85,8 +85,9 @@ nothing, the handler returns `Error.NotFound` → **404**, the same as a car tha
 - **Only hashes of refresh tokens** (and later passport tokens) are stored.
 - **Enums as text** in the DB: readable in the Supabase table editor, safe if enum order changes.
 - **Embedding is a shadow property**: the Domain stays free of pgvector; only Infrastructure knows it.
-- **Integration tests never use the main database**: Testing environment (no user-secrets) and a
-  guard comparing the test and main connection strings.
+- **Integration tests are safe on the main database**: they run in the Testing environment, never
+  empty tables there, and delete only the `@test.piston` accounts they created. The test admin gets
+  a random password each run, so no known admin password ever exists in the real database.
 
 ## Likely viva questions
 
@@ -130,6 +131,5 @@ nothing, the handler returns `Error.NotFound` → **404**, the same as a car tha
 
 ## Not done / carried forward
 
-- `piston-test` connection string is not configured yet, so the 10 database tests are skipped.
 - Mobile (MAUI) builds with the same auth code, but sign-in was only clicked through in the Web app.
 - Vehicle update/delete/sale/status and the vehicle UI are Phase 3.

@@ -28,13 +28,19 @@ public class PistonApiFactory : WebApplicationFactory<Program>
 }
 
 /// <summary>
-/// The API against the piston-test Supabase project. Before the tests: apply migrations, empty every
-/// table, seed roles and reference data. One instance is shared by all database tests.
+/// The API against a real Supabase database. One instance is shared by all database tests.
+/// Before the tests: apply migrations and seed roles and reference data. Then:
+/// - separate test database: empty every table first (a clean slate);
+/// - the main database (shared): never empty anything; only the accounts the tests create
+///   (emails ending in <see cref="TestEmailDomain"/>) are deleted before and after the run.
 /// </summary>
 public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
 {
-    public const string AdminEmail = "admin@test.piston";
-    public const string AdminPassword = "adminpass123";
+    public const string TestEmailDomain = "test.piston";
+    public const string AdminEmail = "admin@" + TestEmailDomain;
+
+    /// <summary>Random per run, so no fixed admin password ever exists in a real database.</summary>
+    public static readonly string AdminPassword = "A1" + Guid.NewGuid().ToString("N");
 
     protected override string ConnectionString => TestSettings.TestConnectionString ?? string.Empty;
 
@@ -56,6 +62,44 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<PistonDbContext>();
         await db.Database.MigrateAsync();
 
+        if (TestSettings.IsMainDatabase)
+        {
+            await DeleteTestAccountsAsync(db);
+        }
+        else
+        {
+            await EmptyAllTablesAsync(db);
+        }
+
+        await Services.InitialiseDatabaseAsync(applyMigrations: false);
+    }
+
+    public new async Task DisposeAsync()
+    {
+        if (TestSettings.HasTestDatabase && TestSettings.IsMainDatabase)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            await DeleteTestAccountsAsync(scope.ServiceProvider.GetRequiredService<PistonDbContext>());
+        }
+
+        await base.DisposeAsync();
+    }
+
+    /// <summary>
+    /// Deletes only the test accounts. Their vehicles, records, customers and tokens go with them
+    /// (cascade); audit rows have no foreign key, so they are removed explicitly.
+    /// </summary>
+    private static async Task DeleteTestAccountsAsync(PistonDbContext db)
+    {
+        const string pattern = "%@" + TestEmailDomain;
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM "AuditEvents" WHERE "UserId" IN (SELECT "Id" FROM "AspNetUsers" WHERE "Email" LIKE {pattern})
+            """);
+        await db.Database.ExecuteSqlAsync($"""DELETE FROM "AspNetUsers" WHERE "Email" LIKE {pattern}""");
+    }
+
+    private static async Task EmptyAllTablesAsync(PistonDbContext db)
+    {
         var tables = await db.Database
             .SqlQueryRaw<string>("""
                 SELECT quote_ident(tablename) AS "Value" FROM pg_tables
@@ -69,11 +113,7 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
             await db.Database.ExecuteSqlRawAsync($"TRUNCATE {string.Join(", ", tables)} RESTART IDENTITY CASCADE");
 #pragma warning restore EF1002
         }
-
-        await Services.InitialiseDatabaseAsync(applyMigrations: false);
     }
-
-    public new Task DisposeAsync() => base.DisposeAsync().AsTask();
 
     /// <summary>Registers a fresh owner and returns a client that sends their access token.</summary>
     public async Task<(HttpClient Client, AuthResponse Auth)> CreateOwnerClientAsync(string name)
