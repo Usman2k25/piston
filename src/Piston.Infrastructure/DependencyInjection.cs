@@ -5,6 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Piston.Application.Auth;
 using Piston.Application.Common;
+using Piston.Application.Costs;
+using Piston.Infrastructure.Caching;
+using Piston.Infrastructure.Storage;
 using Piston.Infrastructure.Identity;
 using Piston.Infrastructure.Options;
 using Piston.Infrastructure.Persistence;
@@ -42,6 +45,15 @@ public static class DependencyInjection
         services.AddScoped<IRentalRepository, RentalRepository>();
         services.AddScoped<IPassportRepository, PassportRepository>();
         services.AddScoped<IReferenceDataRepository, ReferenceDataRepository>();
+        services.AddScoped<IDocumentRepository, DocumentRepository>();
+
+        // ---- Files: Supabase Storage (private bucket, signed URLs) ----
+        services.AddHttpClient<IFileStorage, SupabaseFileStorage>(client => client.Timeout = TimeSpan.FromSeconds(60));
+
+        // ---- Cache: cost summaries for 2 minutes, cleared by every record write ----
+        services.AddMemoryCache();
+        services.AddScoped<ICostSummaryService, CachedCostSummaryService>();
+        services.AddSingleton<ICostCacheInvalidator, MemoryCostCacheInvalidator>();
 
         // ---- Cross-cutting services ----
         services.TryAddSingleton(TimeProvider.System);

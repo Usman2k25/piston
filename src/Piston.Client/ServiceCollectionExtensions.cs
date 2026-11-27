@@ -27,6 +27,12 @@ public static class ServiceCollectionExtensions
         // Authenticated clients: every request goes through AuthTokenHandler.
         services.AddHttpClient<VehiclesApiClient>(client => client.BaseAddress = normalised)
             .AddHttpMessageHandler<AuthTokenHandler>();
+        services.AddHttpClient<RecordsApiClient>(client => client.BaseAddress = normalised)
+            .AddHttpMessageHandler<AuthTokenHandler>();
+        services.AddHttpClient<DocumentsApiClient>(client => client.BaseAddress = normalised)
+            .AddHttpMessageHandler<AuthTokenHandler>();
+        services.AddHttpClient<ReferenceApiClient>(client => client.BaseAddress = normalised)
+            .AddHttpMessageHandler<AuthTokenHandler>();
 
         return services;
     }

@@ -218,6 +218,12 @@ public sealed class Vehicle : Entity, IOwned
         Colour = Guard.Optional(colour, "Colour", 40);
     }
 
+    /// <summary>
+    /// Records (fuel, services, expenses, readings, documents) can be added only while the car is
+    /// still owned. A sold car's history is frozen, which keeps the passport and profit honest.
+    /// </summary>
+    public void EnsureEditable() => EnsureNotSold();
+
     private void EnsureNotSold()
     {
         if (IsSold)

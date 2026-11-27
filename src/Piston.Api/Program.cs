@@ -41,9 +41,10 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-// Exceptions -> RFC 7807 ProblemDetails. Broken business rules -> 409, anything else -> 500.
+// Exceptions -> RFC 7807 ProblemDetails. Broken business rules -> 409, storage down -> 503, anything else -> 500.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddExceptionHandler<FileStorageExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // /health = the process is up; /health/ready = the database answers too.

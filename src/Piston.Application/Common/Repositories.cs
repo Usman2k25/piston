@@ -1,3 +1,4 @@
+using Piston.Domain.Documents;
 using Piston.Domain.Passports;
 using Piston.Domain.Records;
 using Piston.Domain.ReferenceData;
@@ -25,6 +26,9 @@ public interface IVehicleRepository
 public interface IRecordRepository
 {
     Task<OdometerReading?> GetLatestOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>The latest reading taken at or before <paramref name="at"/>: the "previous" one for a new reading at that moment.</summary>
+    Task<OdometerReading?> GetLatestOdometerBeforeAsync(Guid vehicleId, DateTimeOffset at, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<OdometerReading>> ListOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default);
 
@@ -95,4 +99,22 @@ public interface IReferenceDataRepository
     Task<IReadOnlyList<VehicleMake>> ListMakesAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ServiceIntervalTemplate>> ListIntervalTemplatesAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Metadata rows of uploaded files. The bytes are behind <see cref="IFileStorage"/>.</summary>
+public interface IDocumentRepository
+{
+    Task<Document?> GetForOwnerAsync(Guid documentId, Guid ownerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Document>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Tracked, so the caller can unlink them when the record is deleted.</summary>
+    Task<IReadOnlyList<Document>> ListForRecordAsync(LinkedRecordType type, Guid recordId, CancellationToken cancellationToken = default);
+
+    /// <summary>Documents attached to each record of a car (record id → count): drives the evidence label.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountByRecordAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    void Add(Document document);
+
+    void Remove(Document document);
 }

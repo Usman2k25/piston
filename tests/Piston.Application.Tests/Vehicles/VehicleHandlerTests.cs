@@ -75,8 +75,8 @@ public class VehicleHandlerTests
     {
         var created = await CreateHandler(_ownerA).HandleAsync(Cultus());
 
-        var asB = await new GetVehicleHandler(new FakeCurrentUser(_ownerB), _vehicles).HandleAsync(new GetVehicleQuery(created.Value.Id));
-        var asA = await new GetVehicleHandler(new FakeCurrentUser(_ownerA), _vehicles).HandleAsync(new GetVehicleQuery(created.Value.Id));
+        var asB = await new GetVehicleHandler(new FakeCurrentUser(_ownerB), _vehicles, new VehicleDtoMapper(new FakeFileStorage())).HandleAsync(new GetVehicleQuery(created.Value.Id));
+        var asA = await new GetVehicleHandler(new FakeCurrentUser(_ownerA), _vehicles, new VehicleDtoMapper(new FakeFileStorage())).HandleAsync(new GetVehicleQuery(created.Value.Id));
 
         Assert.Equal(ErrorType.NotFound, asB.Error!.Type);
         Assert.True(asA.IsSuccess);
@@ -89,7 +89,7 @@ public class VehicleHandlerTests
         await CreateHandler(_ownerB).HandleAsync(Cultus());
         await CreateHandler(_ownerB).HandleAsync(Cultus());
 
-        var list = await new ListVehiclesHandler(new FakeCurrentUser(_ownerB), _vehicles).HandleAsync(new ListVehiclesQuery());
+        var list = await new ListVehiclesHandler(new FakeCurrentUser(_ownerB), _vehicles, new VehicleDtoMapper(new FakeFileStorage())).HandleAsync(new ListVehiclesQuery());
 
         Assert.Equal(2, list.Value.Count);
     }

@@ -43,6 +43,31 @@ public abstract class PistonApiClient(HttpClient http)
         return await ReadAsync<TResponse>(response, cancellationToken);
     }
 
+    /// <summary>Multipart upload (POST or PUT) of one file plus form fields.</summary>
+    protected async Task<TResponse> SendFileAsync<TResponse>(
+        HttpMethod method,
+        string path,
+        FileUpload file,
+        IReadOnlyDictionary<string, string?>? fields = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var form = new MultipartFormDataContent();
+        var content = new StreamContent(file.Content);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+        form.Add(content, "file", file.FileName);
+        foreach (var (name, value) in fields ?? new Dictionary<string, string?>())
+        {
+            if (value is not null)
+            {
+                form.Add(new StringContent(value), name);
+            }
+        }
+
+        using var request = new HttpRequestMessage(method, path) { Content = form };
+        using var response = await Http.SendAsync(request, cancellationToken);
+        return await ReadAsync<TResponse>(response, cancellationToken);
+    }
+
     protected async Task DeleteAsync(string path, CancellationToken cancellationToken = default)
     {
         using var response = await Http.DeleteAsync(path, cancellationToken);
@@ -86,6 +111,9 @@ public abstract class PistonApiClient(HttpClient http)
     /// <summary>Subset of RFC 7807 ProblemDetails the clients care about.</summary>
     private sealed record ProblemResponse(string? Title, int? Status, Dictionary<string, string[]>? Errors);
 }
+
+/// <summary>A file to upload. The caller owns (and disposes) <see cref="Content"/>.</summary>
+public sealed record FileUpload(string FileName, string ContentType, Stream Content);
 
 /// <summary>A failed API call, carrying the HTTP status and any field validation errors.</summary>
 public sealed class ApiException(HttpStatusCode statusCode, string message, IReadOnlyDictionary<string, string[]>? errors = null)

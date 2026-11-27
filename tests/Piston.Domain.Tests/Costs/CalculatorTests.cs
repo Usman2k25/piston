@@ -55,6 +55,45 @@ public class CalculatorTests
     }
 
     [Fact]
+    public void Partial_fills_before_the_first_full_tank_are_not_measured()
+    {
+        var fills = new[]
+        {
+            Fill(1, 9_800, 15, 4_200, full: false), // unknown starting level: ignored
+            Fill(3, 10_000, 30, 8_400),            // first full tank
+            Fill(9, 10_450, 30, 8_400),            // 450 km on 30 L
+        };
+
+        var result = FuelEconomyCalculator.Calculate(fills);
+
+        Assert.Equal(450, result.DistanceKm);
+        Assert.Equal(30m, result.Litres);
+        Assert.Equal(15m, result.KmPerLitre);
+        Assert.Equal(18.67m, result.CostPerKm); // 8,400 / 450
+    }
+
+    [Fact]
+    public void Two_full_fills_at_the_same_odometer_give_no_economy()
+    {
+        var result = FuelEconomyCalculator.Calculate([Fill(1, 10_000, 35, 9_800), Fill(2, 10_000, 5, 1_400)]);
+
+        Assert.Equal(FuelEconomy.Empty, result);
+    }
+
+    [Fact]
+    public void Distance_driven_ignores_flagged_rollback_readings()
+    {
+        var at = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var first = OdometerReading.Record(Car, Kilometres.Of(50_000), at, OdometerSource.Manual, null);
+        var second = OdometerReading.Record(Car, Kilometres.Of(51_200), at.AddDays(10), OdometerSource.Fuel, first.ReadingKm);
+        var rollback = OdometerReading.Record(Car, Kilometres.Of(20_000), at.AddDays(20), OdometerSource.Manual, second.ReadingKm);
+
+        Assert.True(rollback.IsFlagged);
+        Assert.Equal(1_200, CostCalculator.DistanceDriven([first, second, rollback]));
+        Assert.Equal(0, CostCalculator.DistanceDriven([first]));
+    }
+
+    [Fact]
     public void Total_cost_adds_fuel_services_and_expenses()
     {
         var service = new ServiceRecord(Car, new DateOnly(2026, 11, 3), Kilometres.Of(10_100), ServiceType.Maintenance,

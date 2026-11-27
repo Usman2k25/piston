@@ -60,5 +60,22 @@ public sealed record VehicleResponse(
     decimal? SalePrice,
     DateOnly? SaleDate,
     string? SoldTo,
+    string? PhotoUrl,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
+
+/// <summary>Profile edit. The odometer is changed through readings, fuel and service records.</summary>
+public sealed record UpdateVehicleRequest(
+    string Make,
+    string Model,
+    int Year,
+    string? Variant,
+    string? RegistrationNo,
+    FuelType FuelType,
+    Transmission Transmission,
+    string? Colour,
+    decimal? PurchasePrice = null,
+    DateOnly? PurchaseDate = null,
+    string? PurchasedFrom = null);
+
+public sealed record ChangeVehicleStatusRequest(VehicleStatus Status);

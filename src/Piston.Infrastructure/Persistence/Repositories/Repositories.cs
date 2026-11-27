@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Piston.Application.Common;
+using Piston.Domain.Documents;
 using Piston.Domain.Passports;
 using Piston.Domain.Records;
 using Piston.Domain.ReferenceData;
@@ -32,6 +33,12 @@ public sealed class RecordRepository(PistonDbContext db) : IRecordRepository
     public Task<OdometerReading?> GetLatestOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         db.OdometerReadings
             .Where(r => r.VehicleId == vehicleId)
+            .OrderByDescending(r => r.RecordedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<OdometerReading?> GetLatestOdometerBeforeAsync(Guid vehicleId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.OdometerReadings
+            .Where(r => r.VehicleId == vehicleId && r.RecordedAt <= at)
             .OrderByDescending(r => r.RecordedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -141,6 +148,34 @@ public sealed class PassportRepository(PistonDbContext db) : IPassportRepository
             .ToListAsync(cancellationToken);
 
     public void Add(PassportShare share) => db.PassportShares.Add(share);
+}
+
+public sealed class DocumentRepository(PistonDbContext db) : IDocumentRepository
+{
+    public Task<Document?> GetForOwnerAsync(Guid documentId, Guid ownerId, CancellationToken cancellationToken = default) =>
+        db.Documents.FirstOrDefaultAsync(d => d.Id == documentId && d.OwnerId == ownerId, cancellationToken);
+
+    public async Task<IReadOnlyList<Document>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        await db.Documents.AsNoTracking()
+            .Where(d => d.VehicleId == vehicleId)
+            .OrderByDescending(d => d.UploadedAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Document>> ListForRecordAsync(LinkedRecordType type, Guid recordId, CancellationToken cancellationToken = default) =>
+        await db.Documents
+            .Where(d => d.LinkedRecordType == type && d.LinkedRecordId == recordId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountByRecordAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        await db.Documents.AsNoTracking()
+            .Where(d => d.VehicleId == vehicleId && d.LinkedRecordId != null)
+            .GroupBy(d => d.LinkedRecordId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
+    public void Add(Document document) => db.Documents.Add(document);
+
+    public void Remove(Document document) => db.Documents.Remove(document);
 }
 
 public sealed class ReferenceDataRepository(PistonDbContext db) : IReferenceDataRepository

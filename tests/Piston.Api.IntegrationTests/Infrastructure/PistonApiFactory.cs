@@ -2,6 +2,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Piston.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Piston.Contracts.Auth;
@@ -49,7 +52,16 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
         base.ConfigureWebHost(builder);
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
+
+        // Files go to memory, never to the real Supabase bucket.
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IFileStorage>();
+            services.AddSingleton<IFileStorage>(Storage);
+        });
     }
+
+    public InMemoryFileStorage Storage { get; } = new();
 
     public async Task InitializeAsync()
     {

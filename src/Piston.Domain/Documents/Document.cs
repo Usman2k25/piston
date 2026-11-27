@@ -89,4 +89,12 @@ public sealed class Document : Entity, IOwned
         LinkedRecordId = Guard.NotEmpty(recordId, "Record");
         Touch(now);
     }
+
+    /// <summary>The record it belonged to was deleted: the file stays with the car, just unattached.</summary>
+    public void Unlink(DateTimeOffset now)
+    {
+        LinkedRecordType = null;
+        LinkedRecordId = null;
+        Touch(now);
+    }
 }

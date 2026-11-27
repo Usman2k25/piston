@@ -81,6 +81,13 @@ public sealed class PistonDbContext(DbContextOptions<PistonDbContext> options)
         base.OnModelCreating(builder); // Identity tables first.
         builder.HasPostgresExtension("vector");
         builder.ApplyConfigurationsFromAssembly(typeof(PistonDbContext).Assembly);
+
+        // Ids are created in C# (Entity constructor, UUID v7). Telling EF they are never generated makes
+        // it treat a new child found in a collection (e.g. a service item added on edit) as an INSERT.
+        foreach (var entity in builder.Model.GetEntityTypes().Where(t => typeof(Entity).IsAssignableFrom(t.ClrType)))
+        {
+            builder.Entity(entity.ClrType).Property(nameof(Entity.Id)).ValueGeneratedNever();
+        }
     }
 
     /// <summary>Type-wide rules, so each entity configuration does not repeat them.</summary>

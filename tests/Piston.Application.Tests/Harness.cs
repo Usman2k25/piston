@@ -1,0 +1,47 @@
+using Piston.Application.Records;
+using Piston.Application.Vehicles;
+using Piston.Domain.Common;
+using Piston.Domain.Vehicles;
+
+namespace Piston.Application.Tests;
+
+/// <summary>One owner, an in-memory "database" of fakes, and helpers to build handlers against it.</summary>
+internal sealed class Harness
+{
+    public Guid Owner { get; } = Guid.NewGuid();
+
+    public Guid Stranger { get; } = Guid.NewGuid();
+
+    public FakeClock Clock { get; } = new();
+
+    public FakeVehicleRepository Vehicles { get; } = new();
+
+    public FakeRecordRepository Records { get; } = new();
+
+    public FakeDocumentRepository Documents { get; } = new();
+
+    public FakeFileStorage Storage { get; } = new();
+
+    public FakeCostCacheInvalidator CostCache { get; } = new();
+
+    public FakeRentalRepository Rentals { get; } = new();
+
+    public FakeAuditLog Audit { get; } = new();
+
+    public FakeUnitOfWork UnitOfWork { get; } = new();
+
+    public FakeCurrentUser User(Guid? id = null) => new(id ?? Owner);
+
+    public VehicleRecordWriter Writer(Guid? user = null) =>
+        new(User(user), Vehicles, Records, Audit, UnitOfWork, CostCache, Clock);
+
+    public VehicleDtoMapper Mapper => new(Storage);
+
+    /// <summary>A 2018 Honda Civic at 60,000 km owned by <see cref="Owner"/> (or <paramref name="owner"/>).</summary>
+    public Vehicle AddCivic(Guid? owner = null, int odometer = 60_000)
+    {
+        var civic = new Vehicle(owner ?? Owner, "Honda", "Civic", 2018, FuelType.Petrol, Transmission.Automatic, Kilometres.Of(odometer), "Oriel");
+        Vehicles.Add(civic);
+        return civic;
+    }
+}

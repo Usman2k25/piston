@@ -1,6 +1,9 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Piston.Application.Common;
+using Piston.Application.Costs;
+using Piston.Application.Records;
+using Piston.Application.Vehicles;
 
 namespace Piston.Application;
 
@@ -28,6 +31,12 @@ public static class DependencyInjection
                 }
             }
         }
+
+        // Helpers shared by handlers. CostSummaryService is the plain calculator; Infrastructure exposes
+        // it as ICostSummaryService through the caching decorator.
+        services.AddScoped<VehicleDtoMapper>();
+        services.AddScoped<VehicleRecordWriter>();
+        services.AddScoped<CostSummaryService>();
 
         return services;
     }
