@@ -50,4 +50,14 @@ public sealed class MaintenanceRepository(PistonDbContext db) : IMaintenanceRepo
         await db.MaintenanceSchedules.AsNoTracking()
             .Where(s => s.IsOwnerConfirmed && db.Vehicles.Any(v => v.Id == s.VehicleId && v.OwnerId == ownerId))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<MaintenanceSchedule>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        await db.MaintenanceSchedules.AsNoTracking().Where(s => s.VehicleId == vehicleId).ToListAsync(cancellationToken);
+
+    public Task<MaintenanceSchedule?> GetAsync(Guid scheduleId, CancellationToken cancellationToken = default) =>
+        db.MaintenanceSchedules.FirstOrDefaultAsync(s => s.Id == scheduleId, cancellationToken);
+
+    public void Add(MaintenanceSchedule schedule) => db.MaintenanceSchedules.Add(schedule);
+
+    public void Remove(MaintenanceSchedule schedule) => db.MaintenanceSchedules.Remove(schedule);
 }

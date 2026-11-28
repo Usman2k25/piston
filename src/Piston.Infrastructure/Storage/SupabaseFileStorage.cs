@@ -66,6 +66,22 @@ public sealed class SupabaseFileStorage : IFileStorage
         }
     }
 
+    public async Task<byte[]> DownloadAsync(string key, CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        try
+        {
+            using var response = await _http.GetAsync($"object/authenticated/{Bucket}/{EscapeKey(key)}", cancellationToken);
+            await EnsureSuccessAsync(response, "download", cancellationToken);
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Download of {Key} failed", key);
+            throw new FileStorageUnavailableException("File storage is unavailable right now. Try again later.", ex);
+        }
+    }
+
     public async Task<string> GetSignedUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();

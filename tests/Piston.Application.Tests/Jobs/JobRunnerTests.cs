@@ -140,8 +140,8 @@ public class JobRunnerTests
         _h.Records.Services.Add(service);
         var payload = $"{{\"vehicleId\":\"{civic.Id}\",\"recordType\":\"ServiceRecord\",\"recordId\":\"{service.Id}\"}}";
 
-        var mine = await new IndexRecordJobHandler(_h.Vehicles, _h.Records).RunAsync(new ProcessingJob(_h.Owner, JobType.IndexRecord, payload), default);
-        var stranger = await new IndexRecordJobHandler(_h.Vehicles, _h.Records).RunAsync(new ProcessingJob(_h.Stranger, JobType.IndexRecord, payload), default);
+        var mine = await new IndexRecordJobHandler(_h.Vehicles, _h.Records, _h.Indexer).RunAsync(new ProcessingJob(_h.Owner, JobType.IndexRecord, payload), default);
+        var stranger = await new IndexRecordJobHandler(_h.Vehicles, _h.Records, _h.Indexer).RunAsync(new ProcessingJob(_h.Stranger, JobType.IndexRecord, payload), default);
 
         Assert.Contains("12 Sep 2026, 78,200 km, maintenance (Oil) Oil change at ABC Motors: Engine oil 4L, Rs 8,500", mine);
         Assert.Contains("no longer exists", stranger); // another owner's job cannot read this car

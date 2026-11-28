@@ -57,8 +57,9 @@ public sealed class VehicleRecordWriter(
     public async Task SaveAsync(Vehicle vehicle, string entityType, Guid entityId, string action, CancellationToken cancellationToken)
     {
         audit.Record(entityType, entityId, action, vehicle.Id);
-        var index = IsIndexed(entityType) && action != "Deleted"
-            ? jobs.Add(vehicle.OwnerId, Domain.Jobs.JobType.IndexRecord, new IndexRecordPayload(vehicle.Id, entityType, entityId))
+        // Deletes queue one too: the job finds the record gone and removes its chunk from the AI's search.
+        var index = IsIndexed(entityType)
+            ?jobs.Add(vehicle.OwnerId, Domain.Jobs.JobType.IndexRecord, new IndexRecordPayload(vehicle.Id, entityType, entityId))
             : null;
 
         await unitOfWork.SaveChangesAsync(cancellationToken); // the record, its audit row and its job: one transaction

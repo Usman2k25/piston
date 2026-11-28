@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.SignalR;
 using Piston.Api.Auth;
+using Piston.Api.Http;
 using Piston.Api.Hubs;
 using Piston.Api.Workers;
 using Piston.Application.Common;
@@ -19,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPistonAuthentication(builder.Configuration);
+builder.Services.AddPistonRateLimits(builder.Configuration); // protects the AI free tier (Http/RateLimits.cs)
 
 // ---- Real time (SignalR) and the background job worker ----
 builder.Services.AddSignalR()
@@ -96,6 +98,7 @@ app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes })
 app.UseCors(DevClientsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });

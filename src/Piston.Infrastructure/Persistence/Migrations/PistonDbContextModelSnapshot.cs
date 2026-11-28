@@ -157,7 +157,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Ai.AiConversation", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -189,7 +188,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Ai.AiMessage", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Content")
@@ -223,7 +221,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Audit.AuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Action")
@@ -263,7 +260,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Documents.Document", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("ContentType")
@@ -325,7 +321,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Jobs.ProcessingJob", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<int>("Attempts")
@@ -373,7 +368,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Knowledge.KnowledgeChunk", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<int>("ChunkIndex")
@@ -422,7 +416,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Knowledge.KnowledgeDocument", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -444,6 +437,9 @@ namespace Piston.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -462,9 +458,9 @@ namespace Piston.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId");
-
                     b.HasIndex("VehicleId");
+
+                    b.HasIndex("OwnerId", "SourceId");
 
                     b.ToTable("KnowledgeDocuments", (string)null);
                 });
@@ -472,7 +468,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Maintenance.MaintenanceSchedule", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Category")
@@ -513,7 +508,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Passports.PassportShare", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -557,7 +551,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Records.Expense", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Amount")
@@ -595,7 +588,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Records.FuelEntry", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -638,7 +630,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Records.OdometerReading", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -674,7 +665,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Records.ServiceItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Brand")
@@ -713,7 +703,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Records.ServiceRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Category")
@@ -768,7 +757,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.ReferenceData.ServiceIntervalTemplate", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Category")
@@ -801,7 +789,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.ReferenceData.VehicleMake", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -826,7 +813,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.ReferenceData.VehicleModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -854,7 +840,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Rentals.Customer", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Cnic")
@@ -898,7 +883,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Rentals.RentalBooking", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("ConditionIn")
@@ -972,7 +956,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Rentals.RentalPayment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Amount")
@@ -1015,7 +998,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Sync.ProcessedOperation", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ClientOperationId")
@@ -1046,7 +1028,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Vehicles.Vehicle", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Colour")
@@ -1137,7 +1118,6 @@ namespace Piston.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Piston.Domain.Vehicles.VehicleRentalSettings", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")

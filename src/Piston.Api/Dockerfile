@@ -30,6 +30,11 @@ RUN dotnet publish src/Piston.Api/Piston.Api.csproj -c Release -o /out/api --no-
 # The API serves the PWA from its wwwroot folder.
 RUN mkdir -p /out/api/wwwroot && cp -r /out/web/wwwroot/. /out/api/wwwroot/
 
+# Embedding model for the AI's vector search (all-MiniLM-L6-v2, ONNX, ~90 MB). If the download fails the
+# image still works: search falls back to PostgreSQL full-text search.
+COPY scripts/download-model.sh /tmp/download-model.sh
+RUN sh /tmp/download-model.sh /out/api/models/all-MiniLM-L6-v2 || echo "Embedding model not downloaded; keyword search will be used."
+
 # ---------- runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

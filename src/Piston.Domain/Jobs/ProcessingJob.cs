@@ -91,6 +91,21 @@ public sealed class ProcessingJob : Entity, IOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Replaces the result of a finished job, e.g. an invoice draft the owner has now confirmed
+    /// (so the same draft cannot be turned into records twice).
+    /// </summary>
+    public void UpdateResult(string resultJson, DateTimeOffset now)
+    {
+        if (Status != JobStatus.Completed)
+        {
+            throw new DomainException("invalid_job_state", "Only a completed job has a result to update.");
+        }
+
+        ResultJson = resultJson;
+        Touch(now);
+    }
+
     public void Fail(string error, DateTimeOffset now)
     {
         EnsureProcessing();

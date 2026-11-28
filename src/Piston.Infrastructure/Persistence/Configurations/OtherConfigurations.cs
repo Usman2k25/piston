@@ -82,7 +82,7 @@ public sealed class KnowledgeDocumentConfiguration : IEntityTypeConfiguration<Kn
         builder.Property(k => k.Title).HasMaxLength(200).IsRequired();
         builder.Property(k => k.Make).HasMaxLength(60);
         builder.Property(k => k.Model).HasMaxLength(60);
-        builder.HasIndex(k => k.OwnerId);
+        builder.HasIndex(k => new { k.OwnerId, k.SourceId }); // "the chunk of this record" when it is re-indexed
         builder.HasOne<AppUser>().WithMany().HasForeignKey(k => k.OwnerId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Vehicle>().WithMany().HasForeignKey(k => k.VehicleId).OnDelete(DeleteBehavior.Cascade);
     }

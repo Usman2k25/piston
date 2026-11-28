@@ -32,7 +32,8 @@ public sealed class KnowledgeDocument : Entity
         Guid? ownerId = null,
         Guid? vehicleId = null,
         string? make = null,
-        string? model = null)
+        string? model = null,
+        Guid? sourceId = null)
     {
         if (scope == KnowledgeScope.Owner && ownerId is null)
         {
@@ -46,6 +47,7 @@ public sealed class KnowledgeDocument : Entity
         VehicleId = vehicleId;
         Make = Guard.Optional(make, "Make", 60);
         Model = Guard.Optional(model, "Model", 60);
+        SourceId = sourceId;
     }
 
     public string Title { get; private set; }
@@ -62,6 +64,12 @@ public sealed class KnowledgeDocument : Entity
     public string? Model { get; private set; }
 
     public KnowledgeSourceType SourceType { get; private set; }
+
+    /// <summary>
+    /// What this text was made from: the record (fuel/service/expense) or the uploaded invoice document.
+    /// Re-indexing a record replaces the document with the same source; null for admin guides.
+    /// </summary>
+    public Guid? SourceId { get; private set; }
 }
 
 /// <summary>

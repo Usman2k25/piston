@@ -53,15 +53,24 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
 
-        // Files go to memory, never to the real Supabase bucket.
+        builder.UseSetting("RateLimits:AiPerUserPerMinute", AiRateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        // Files go to memory, never to the real Supabase bucket; the AI model is a scripted fake (no Groq calls).
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IFileStorage>();
             services.AddSingleton<IFileStorage>(Storage);
+            services.RemoveAll<Application.Ai.IAiChatService>();
+            services.AddSingleton<Application.Ai.IAiChatService>(Ai);
         });
     }
 
+    /// <summary>AI calls per user per minute in tests (low, so the limiter can be tested quickly).</summary>
+    public const int AiRateLimit = 8;
+
     public InMemoryFileStorage Storage { get; } = new();
+
+    public TestAiChatService Ai { get; } = new();
 
     public async Task InitializeAsync()
     {

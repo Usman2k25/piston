@@ -9,6 +9,9 @@ public interface IFileStorage
 {
     Task UploadAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default);
 
+    /// <summary>The file's bytes, for server-side processing (the invoice reader). Throws <see cref="FileStorageUnavailableException"/>.</summary>
+    Task<byte[]> DownloadAsync(string key, CancellationToken cancellationToken = default);
+
     /// <summary>A URL that works without signing in, for <paramref name="lifetime"/> only.</summary>
     Task<string> GetSignedUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken = default);
 

@@ -42,6 +42,13 @@ public static class DependencyInjection
         services.AddScoped<Reselling.ProfitCalculator>();
         services.AddScoped<Passports.PublicPassportBuilder>();
 
+        // AI subsystem (Phase 6): retrieval, indexing, the chat's C# tools, explanations and the planner.
+        services.AddScoped<Ai.KnowledgeIndexer>();
+        services.AddScoped<Ai.KnowledgeRetriever>();
+        services.AddScoped<Ai.VehicleDataToolsFactory>();
+        services.AddScoped<Ai.AiExplainer>();
+        services.AddScoped<Ai.MaintenancePlanBuilder>();
+
         // Background jobs: the scheduler (enqueue after save), the runner (one attempt) and every IJobHandler.
         services.AddScoped<Jobs.JobScheduler>();
         services.AddScoped<Jobs.JobRunner>();

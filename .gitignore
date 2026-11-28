@@ -19,7 +19,8 @@ appsettings.*.local.json
 secrets.json
 
 # AI model files (downloaded by script)
-models/*.onnx
+models/*
+!models/README.md
 
 # OS / editors
 .DS_Store

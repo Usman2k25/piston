@@ -15,6 +15,9 @@ public sealed class InMemoryFileStorage : IFileStorage
         Files[key] = (buffer.ToArray(), contentType);
     }
 
+    public Task<byte[]> DownloadAsync(string key, CancellationToken cancellationToken = default) =>
+        Files.TryGetValue(key, out var file) ? Task.FromResult(file.Bytes) : throw new FileStorageUnavailableException($"No file {key}.");
+
     public Task<string> GetSignedUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken = default) =>
         Task.FromResult($"https://storage.test/{key}?expires={(int)lifetime.TotalSeconds}");
 

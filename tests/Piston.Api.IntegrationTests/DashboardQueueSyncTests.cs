@@ -119,7 +119,7 @@ public class DashboardQueueSyncTests(DatabaseApiFactory factory)
         Assert.Equal(JobStatus.Queued, queued.Status);
         Assert.Equal(JobStatus.Completed, finished.Status);
         Assert.Equal(2, finished.Attempts); // failed once, retried after the 2-second backoff
-        Assert.Contains("stub", finished.ResultJson);
+        Assert.Contains("Demo job", finished.ResultJson);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/jobs/{queued.Id}")).StatusCode);
     }
 

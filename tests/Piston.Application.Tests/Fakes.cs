@@ -154,6 +154,9 @@ internal sealed class FakeFileStorage : IFileStorage
         Files[key] = buffer.ToArray();
     }
 
+    public Task<byte[]> DownloadAsync(string key, CancellationToken cancellationToken = default) =>
+        Files.TryGetValue(key, out var bytes) ? Task.FromResult(bytes) : throw new FileStorageUnavailableException($"No file {key}.");
+
     public Task<string> GetSignedUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken = default) =>
         Task.FromResult($"https://storage.test/{key}?ttl={(int)lifetime.TotalSeconds}");
 

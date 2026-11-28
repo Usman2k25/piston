@@ -46,6 +46,31 @@ internal sealed class Harness
 
     public JobScheduler Scheduler => new(Jobs, Queue, Notifications);
 
+    // ---- AI (Phase 6) ----
+    public FakeKnowledgeRepository Knowledge { get; } = new();
+
+    public FakeEmbeddingService Embeddings { get; } = new();
+
+    public FakeVectorSearch Search => _search ??= new FakeVectorSearch(Knowledge);
+
+    public FakeAiChatService Ai { get; } = new();
+
+    public FakeAiConversationRepository Conversations { get; } = new();
+
+    public FakeMaintenanceRepository Maintenance { get; } = new();
+
+    private FakeVectorSearch? _search;
+
+    public Piston.Application.Ai.KnowledgeIndexer Indexer => new(Knowledge, Embeddings);
+
+    public Piston.Application.Ai.KnowledgeRetriever Retriever => new(Embeddings, Search);
+
+    public Piston.Application.Ai.AiExplainer Explainer => new(Ai, Microsoft.Extensions.Logging.Abstractions.NullLogger<Piston.Application.Ai.AiExplainer>.Instance);
+
+    public Piston.Application.Costs.CostSummaryService Costs => new(Records, Clock);
+
+    public Piston.Application.Ai.VehicleDataToolsFactory Tools => new(Costs, Records);
+
     public FakeCurrentUser User(Guid? id = null) => new(id ?? Owner);
 
     public VehicleRecordWriter Writer(Guid? user = null) =>

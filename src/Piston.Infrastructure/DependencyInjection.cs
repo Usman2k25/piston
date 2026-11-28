@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Piston.Application.Ai;
 using Piston.Application.Auth;
 using Piston.Application.Common;
 using Piston.Application.Costs;
@@ -70,6 +71,17 @@ public static class DependencyInjection
         services.AddSingleton<IPdfGenerator, Rendering.QuestPdfGenerator>();
         services.AddSingleton<IQrCodeGenerator, Rendering.QrCoderGenerator>();
         services.AddScoped<IAppLinks, Rendering.AppLinks>();
+
+        // ---- AI (Phase 6): Semantic Kernel → Groq, local ONNX embeddings, pgvector search, text extraction ----
+        services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+        services.AddSingleton<IAiChatService, Ai.GroqChatService>();
+        services.AddSingleton<IEmbeddingService, Ai.OnnxEmbeddingService>();
+        services.AddScoped<IVectorSearch, Ai.PgVectorSearch>();
+        services.AddScoped<IKnowledgeRepository, KnowledgeRepository>();
+        services.AddScoped<IAiConversationRepository, AiConversationRepository>();
+        services.AddSingleton<IDocumentTextExtractor, Ai.PdfTextExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, Ai.PlainTextExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, Ai.PhotoTextExtractor>();
 
         // ---- Cross-cutting services ----
         services.TryAddSingleton(TimeProvider.System);

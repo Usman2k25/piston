@@ -14,11 +14,11 @@ public sealed record DemoInvoicePayload(int FailFirstAttempts, int Seconds);
 
 /// <summary>
 /// Turns a fuel, service or expense record into one line of text ("12 Sep 2026, 78,200 km, Oil change at
-/// ABC Motors: Engine oil 4L, Rs 8,500"). Phase 6 embeds that text for the AI's search (RAG); in Phase 5 the
-/// job stores the text as its result so the pipeline can be seen working end to end.
-/// The owner comes from the job, never from a signed-in user (the worker has none).
+/// ABC Motors: Engine oil 4L, Rs 8,500"), embeds it and stores it as the owner's knowledge for the AI's
+/// search (RAG), tagged with the owner and car. An edited record replaces its old chunk; a deleted record
+/// (the job finds nothing) removes it. The owner comes from the job, never from a signed-in user.
 /// </summary>
-public sealed class IndexRecordJobHandler(IVehicleRepository vehicles, IRecordRepository records) : IJobHandler
+public sealed class IndexRecordJobHandler(IVehicleRepository vehicles, IRecordRepository records, Ai.KnowledgeIndexer indexer) : IJobHandler
 {
     private static readonly CultureInfo Numbers = CultureInfo.InvariantCulture;
 
@@ -30,19 +30,29 @@ public sealed class IndexRecordJobHandler(IVehicleRepository vehicles, IRecordRe
             ?? throw new InvalidOperationException("The job has no payload.");
         var vehicle = await vehicles.GetForOwnerAsync(payload.VehicleId, job.OwnerId, cancellationToken);
 
-        string? text = vehicle is null ? null : payload.RecordType switch
+        (string Title, string Text)? entry = vehicle is null ? null : payload.RecordType switch
         {
-            nameof(FuelEntry) => await records.GetFuelAsync(payload.RecordId, cancellationToken) is { } f ? Describe(f) : null,
-            nameof(ServiceRecord) => await records.GetServiceAsync(payload.RecordId, cancellationToken) is { } s ? Describe(s) : null,
-            nameof(Expense) => await records.GetExpenseAsync(payload.RecordId, cancellationToken) is { } e ? Describe(e) : null,
+            nameof(FuelEntry) => await records.GetFuelAsync(payload.RecordId, cancellationToken) is { } f
+                ? ($"Fuel {Day(f.Date)}", Describe(f)) : null,
+            nameof(ServiceRecord) => await records.GetServiceAsync(payload.RecordId, cancellationToken) is { } s
+                ? ($"Service {Day(s.Date)}: {s.Title}", Describe(s) + (s.Description is null ? string.Empty : ". Notes: " + s.Description)) : null,
+            nameof(Expense) => await records.GetExpenseAsync(payload.RecordId, cancellationToken) is { } e
+                ? ($"Expense {Day(e.Date)}: {e.Category}", Describe(e)) : null,
             _ => throw new InvalidOperationException($"Records of type {payload.RecordType} are not indexed."),
         };
 
-        // A record deleted before the worker got to it is not an error: there is nothing left to index.
-        var result = text is null
-            ? new { payload.RecordId, Indexed = false, Text = (string?)null, Note = "The record no longer exists." }
-            : new { payload.RecordId, Indexed = false, Text = (string?)$"{vehicle!.DisplayName}: {text}", Note = "Text ready; embedding is added in Phase 6." };
-        return JsonSerializer.Serialize(result, JobScheduler.Json);
+        var replaced = await indexer.RemoveSourceAsync(job.OwnerId, payload.RecordId, cancellationToken);
+        if (entry is not { } e2)
+        {
+            // Deleted (or its car is gone): nothing to index, and the old chunk (if any) is removed.
+            return JsonSerializer.Serialize(new { payload.RecordId, Indexed = false, Removed = replaced, Note = "The record no longer exists." }, JobScheduler.Json);
+        }
+
+        var text = $"{vehicle!.DisplayName}: {e2.Text}";
+        var document = new Domain.Knowledge.KnowledgeDocument(
+            e2.Title, Domain.Knowledge.KnowledgeScope.Owner, Domain.Knowledge.KnowledgeSourceType.Record, job.OwnerId, vehicle.Id, sourceId: payload.RecordId);
+        await indexer.AddAsync(document, [new Ai.TextChunk(0, text, null)], cancellationToken);
+        return JsonSerializer.Serialize(new { payload.RecordId, Indexed = true, Replaced = replaced, Text = text }, JobScheduler.Json);
     }
 
     public static string Describe(FuelEntry f) =>
@@ -64,29 +74,6 @@ public sealed class IndexRecordJobHandler(IVehicleRepository vehicles, IRecordRe
     private static string Km(int km) => km.ToString("N0", Numbers) + " km";
 
     private static string Rs(decimal amount) => "Rs " + amount.ToString("N0", Numbers);
-}
-
-/// <summary>
-/// Stand-in for the invoice reader that arrives in Phase 6. It waits a few seconds (so Queued →
-/// Processing → Completed is visible on the dashboard) and can fail its first attempts on purpose to show
-/// retries with backoff. It never creates records.
-/// </summary>
-public sealed class InvoiceExtractionStubHandler : IJobHandler
-{
-    public JobType Type => JobType.InvoiceExtraction;
-
-    public async Task<string> RunAsync(ProcessingJob job, CancellationToken cancellationToken)
-    {
-        var payload = JsonSerializer.Deserialize<DemoInvoicePayload>(job.PayloadJson, JobScheduler.Json) ?? new DemoInvoicePayload(0, 2);
-        await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(payload.Seconds, 0, 10)), cancellationToken);
-
-        if (job.Attempts <= payload.FailFirstAttempts)
-        {
-            throw new InvalidOperationException($"Demo failure on attempt {job.Attempts} (asked to fail the first {payload.FailFirstAttempts}).");
-        }
-
-        return JsonSerializer.Serialize(new { Demo = true, job.Attempts, Message = "Invoice reading is a stub until Phase 6." }, JobScheduler.Json);
-    }
 }
 
 // ---- Use cases the API exposes ----

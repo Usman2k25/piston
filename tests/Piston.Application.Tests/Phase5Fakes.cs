@@ -117,4 +117,15 @@ internal sealed class FakeMaintenanceRepository : IMaintenanceRepository
 
     public Task<IReadOnlyList<MaintenanceSchedule>> ListConfirmedForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<MaintenanceSchedule>>(Items.Where(i => i.OwnerId == ownerId && i.Schedule.IsOwnerConfirmed).Select(i => i.Schedule).ToList());
+
+    public Task<IReadOnlyList<MaintenanceSchedule>> ListForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<MaintenanceSchedule>>(Items.Where(i => i.Schedule.VehicleId == vehicleId).Select(i => i.Schedule).ToList());
+
+    public Task<MaintenanceSchedule?> GetAsync(Guid scheduleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Items.Select(i => i.Schedule).FirstOrDefault(s => s.Id == scheduleId));
+
+    /// <summary>The owner is not known here (the real table has none either); tests that need it add to <see cref="Items"/>.</summary>
+    public void Add(MaintenanceSchedule schedule) => Items.Add((Guid.Empty, schedule));
+
+    public void Remove(MaintenanceSchedule schedule) => Items.RemoveAll(i => i.Schedule.Id == schedule.Id);
 }
