@@ -1,0 +1,97 @@
+@* Monthly spend by category (stacked bars, last 6 months, all cars) and fuel economy per car (km/L). *@
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" lg="7">
+        <MudPaper Outlined Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6">Monthly spend by category</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">All cars, last @Months months, Rs</MudText>
+            @if (_spendSeries.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="mt-4">No fuel, service or expense records in the last @Months months.</MudText>
+            }
+            else
+            {
+                <MudChart T="double" ChartType="ChartType.StackedBar" ChartSeries="_spendSeries" ChartLabels="_monthLabels"
+                          ChartOptions="_spendOptions" Width="100%" Height="300px" LegendPosition="Position.Bottom" />
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" lg="5">
+        <MudPaper Outlined Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6">Fuel economy</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">km per litre, full-to-full fills</MudText>
+            @if (Summary.FuelEconomy.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="mt-4">Add two full-tank fills to a car to see its km/L.</MudText>
+            }
+            else
+            {
+                <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="_economySeries" ChartLabels="_carLabels"
+                          ChartOptions="_economyOptions" Width="100%" Height="300px" />
+                <MudSimpleTable Dense Elevation="0" Class="mt-2">
+                    <tbody>
+                        @foreach (var e in Summary.FuelEconomy)
+                        {
+                            <tr>
+                                <td>@e.VehicleName</td>
+                                <td class="text-right">@Fmt.Number(e.KmPerLitre) km/L</td>
+                                <td class="text-right">Rs @Fmt.Number(e.CostPerKm, "0.00")/km</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private const int Months = 6;
+
+    [Parameter, EditorRequired] public DashboardSummaryResponse Summary { get; set; } = default!;
+
+    private List<ChartSeries<double>> _spendSeries = [];
+    private string[] _monthLabels = [];
+    private List<ChartSeries<double>> _economySeries = [];
+    private string[] _carLabels = [];
+
+    private readonly StackedBarChartOptions _spendOptions = new() { MaxNumYAxisTicks = 6, YAxisToStringFunc = v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}" };
+    private readonly BarChartOptions _economyOptions = new() { ShowLegend = false };
+
+    protected override void OnParametersSet()
+    {
+        // The months on the x axis, oldest first, ending with the month of the summary.
+        var end = DateOnly.FromDateTime(Summary.GeneratedAt.ToOffset(TimeSpan.FromHours(5)).DateTime);
+        var months = Enumerable.Range(0, Months).Select(i => end.AddMonths(i - (Months - 1))).Select(d => (d.Year, d.Month)).ToList();
+        _monthLabels = months.Select(m => new DateOnly(m.Year, m.Month, 1).ToString("MMM")).ToArray();
+
+        _spendSeries = Summary.MonthlySpend
+            .GroupBy(m => m.Category)
+            .OrderBy(g => g.Key)
+            .Select(g => new ChartSeries<double>
+            {
+                Name = g.Key,
+                Data = new ChartData<double>(months
+                    .Select(m => (double)g.Where(x => x.Year == m.Year && x.Month == m.Month).Sum(x => x.Amount))
+                    .ToArray()),
+            })
+            .ToList();
+
+        _carLabels = Summary.FuelEconomy.Select(e => Short(e.VehicleName)).ToArray();
+        _economySeries =
+        [
+            new ChartSeries<double>
+            {
+                Name = "km/L",
+                Data = new ChartData<double>(Summary.FuelEconomy.Select(e => (double)(e.KmPerLitre ?? 0)).ToArray()),
+            },
+        ];
+    }
+
+    /// <summary>"2018 Honda Civic Oriel" → "Civic '18" so bar labels fit on a phone.</summary>
+    private static string Short(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 3 && parts[0].Length == 4 ? $"{parts[2]} '{parts[0][2..]}" : name;
+    }
+}

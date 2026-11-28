@@ -1,6 +1,8 @@
 ﻿using Microsoft.Extensions.Logging;
 using Piston.Client;
 using Piston.Client.Auth;
+using Piston.Client.Offline;
+using Piston.Mobile.Data;
 using Piston.Mobile.Auth;
 using Piston.SharedUI;
 
@@ -17,6 +19,8 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddSingleton<ITokenStore, SecureTokenStore>(); // before AddPistonClient
+        builder.Services.AddSingleton<ILocalStore>(_ => new LocalStore()); // SQLite: offline cache + pending queue
+        builder.Services.AddSingleton<Piston.Client.Offline.IConnectivity>(_ => new MauiConnectivity(Connectivity.Current));
         builder.Services.AddPistonUi();
         builder.Services.AddPistonClient(ApiBaseUrl());
 

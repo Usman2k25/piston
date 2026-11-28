@@ -1,0 +1,162 @@
+@* Every fuel, service and expense record of every car: filter, sort and page on the server
+   (GET /api/dashboard/records). Clicking a row opens that car. *@
+@inject DashboardApiClient DashboardApi
+@inject NavigationManager Navigation
+
+<MudPaper Outlined Class="pa-4">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-2">
+        <MudText Typo="Typo.h6">Records</MudText>
+        @if (_last is not null)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@_last.TotalCount record(s) · @Fmt.Pkr(_last.TotalAmount)</MudText>
+        }
+    </MudStack>
+
+    <MudGrid Spacing="2" Class="mb-2">
+        <MudItem xs="6" sm="4" md="2">
+            <MudDatePicker Label="From" Date="Fmt.ToDateTime(_filter.From)" DateChanged="d => SetAsync(_filter with { From = Fmt.ToDateOnly(d) })"
+                           Clearable Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudDatePicker Label="To" Date="Fmt.ToDateTime(_filter.To)" DateChanged="d => SetAsync(_filter with { To = Fmt.ToDateOnly(d) })"
+                           Clearable Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="4" md="2">
+            <MudSelect T="Guid?" Label="Car" Value="_filter.VehicleId" ValueChanged="v => SetAsync(_filter with { VehicleId = v })"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Clearable>
+                @foreach (var v in Vehicles)
+                {
+                    <MudSelectItem T="Guid?" Value="v.Id">@v.Year @v.Make @v.Model</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudSelect T="RecordKind?" Label="Type" Value="_filter.Kind" ValueChanged="k => SetAsync(_filter with { Kind = k, Category = null })"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Clearable>
+                @foreach (var k in Enum.GetValues<RecordKind>())
+                {
+                    <MudSelectItem T="RecordKind?" Value="k">@k</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudSelect T="string" Label="Category" Value="_filter.Category" ValueChanged="c => SetAsync(_filter with { Category = c })"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Clearable>
+                @foreach (var c in Categories)
+                {
+                    <MudSelectItem T="string" Value="c">@c</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudSelect T="EvidenceLevel?" Label="Evidence" Value="_filter.Evidence" ValueChanged="e => SetAsync(_filter with { Evidence = e })"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Clearable>
+                <MudSelectItem T="EvidenceLevel?" Value="EvidenceLevel.DocumentSupported">Document supported</MudSelectItem>
+                <MudSelectItem T="EvidenceLevel?" Value="EvidenceLevel.OwnerEntered">Owner entered</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="8" md="12">
+            <MudTextField T="string" Label="Search title or car" Value="_filter.Search" ValueChanged="s => SetAsync(_filter with { Search = s })"
+                          DebounceInterval="400" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search" />
+        </MudItem>
+    </MudGrid>
+
+    <MudTable @ref="_table" T="DashboardRecordResponse" ServerData="LoadAsync" Dense Hover Elevation="0" RowsPerPage="10"
+              OnRowClick="OpenRow" RowStyle="cursor:pointer" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel T="DashboardRecordResponse" SortLabel="Date" InitialDirection="SortDirection.Descending">Date</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel T="DashboardRecordResponse" SortLabel="Vehicle">Car</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel T="DashboardRecordResponse" SortLabel="Kind">Type</MudTableSortLabel></MudTh>
+            <MudTh>What</MudTh>
+            <MudTh><MudTableSortLabel T="DashboardRecordResponse" SortLabel="Odometer">Odometer</MudTableSortLabel></MudTh>
+            <MudTh Style="text-align:right"><MudTableSortLabel T="DashboardRecordResponse" SortLabel="Amount">Amount</MudTableSortLabel></MudTh>
+            <MudTh>Evidence</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Date">@Fmt.Date(context.Date)</MudTd>
+            <MudTd DataLabel="Car">@context.VehicleName</MudTd>
+            <MudTd DataLabel="Type"><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="KindColor(context.Kind)">@context.Kind</MudChip></MudTd>
+            <MudTd DataLabel="What">@context.Title@if (!context.Title.StartsWith(context.Category, StringComparison.OrdinalIgnoreCase)) { <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Category</MudText> }</MudTd>
+            <MudTd DataLabel="Odometer">@Fmt.Km(context.OdometerKm)</MudTd>
+            <MudTd DataLabel="Amount" Style="text-align:right">@Fmt.Pkr(context.Amount)</MudTd>
+            <MudTd DataLabel="Evidence">
+                @if (context.Evidence == EvidenceLevel.DocumentSupported)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Outlined.AttachFile">@context.DocumentCount doc</MudChip>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Owner entered</MudText>
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Color="Color.Secondary">No records match these filters.</MudText></NoRecordsContent>
+        <LoadingContent><MudText Color="Color.Secondary">Loading…</MudText></LoadingContent>
+        <PagerContent><MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" /></PagerContent>
+    </MudTable>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense Class="mt-2">@_error</MudAlert>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<VehicleResponse> Vehicles { get; set; } = [];
+
+    private MudTable<DashboardRecordResponse>? _table;
+    private DashboardRecordsFilter _filter = new();
+    private DashboardRecordsResponse? _last;
+    private string? _error;
+
+    private IEnumerable<string> Categories => _filter.Kind switch
+    {
+        RecordKind.Fuel => ["Fuel"],
+        RecordKind.Service => Enum.GetNames<ServiceCategory>(),
+        RecordKind.Expense => Enum.GetNames<ExpenseCategory>(),
+        _ => new[] { "Fuel" }.Concat(Enum.GetNames<ServiceCategory>()).Concat(Enum.GetNames<ExpenseCategory>()).Distinct(),
+    };
+
+    /// <summary>Called by the dashboard when SignalR says something changed.</summary>
+    public Task ReloadAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task SetAsync(DashboardRecordsFilter filter)
+    {
+        _filter = filter with { Page = 1 };
+        await ReloadAsync();
+    }
+
+    private async Task<TableData<DashboardRecordResponse>> LoadAsync(TableState state, CancellationToken ct)
+    {
+        var sort = Enum.TryParse<RecordSort>(state.SortLabel, out var s) ? s : RecordSort.Date;
+        var query = _filter with
+        {
+            SortBy = sort,
+            Descending = state.SortDirection != SortDirection.Ascending,
+            Page = state.Page + 1,
+            PageSize = state.PageSize,
+        };
+
+        try
+        {
+            _last = await DashboardApi.GetRecordsAsync(query, ct);
+            _error = null;
+            return new TableData<DashboardRecordResponse> { Items = _last.Items, TotalItems = _last.TotalCount };
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            _error = Fmt.Error(ex);
+            return new TableData<DashboardRecordResponse> { Items = [], TotalItems = 0 };
+        }
+    }
+
+    private void OpenRow(TableRowClickEventArgs<DashboardRecordResponse> args) =>
+        Navigation.NavigateTo($"vehicles/{args.Item!.VehicleId}");
+
+    private static Color KindColor(RecordKind kind) => kind switch
+    {
+        RecordKind.Fuel => Color.Info,
+        RecordKind.Service => Color.Primary,
+        _ => Color.Tertiary,
+    };
+}

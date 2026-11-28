@@ -1,5 +1,6 @@
 @* Other running costs: insurance, token tax/registration, tyres, washing, parking, tolls. *@
 @inject RecordsApiClient RecordsApi
+@inject OfflineRecordWriter Writer
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 
@@ -117,16 +118,17 @@
         {
             var f = _form!;
             var request = new ExpenseRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.Category, f.Amount, f.Description);
+            var queued = false;
             if (_editingId is { } id)
             {
                 await RecordsApi.UpdateExpenseAsync(id, request);
             }
             else
             {
-                await RecordsApi.AddExpenseAsync(Vehicle.Id, request);
+                queued = await Writer.AddExpenseAsync(Vehicle.Id, request) == SaveOutcome.Queued;
             }
 
-            Snackbar.Add("Expense saved.", Severity.Success);
+            Snackbar.Add(queued ? "Saved on this device. It will sync when you are back online." : "Expense saved.", queued ? Severity.Info : Severity.Success);
             _form = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();

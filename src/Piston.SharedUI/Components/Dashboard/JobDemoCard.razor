@@ -1,0 +1,119 @@
+@* Demo of the queue + SignalR: queue the invoice-reader stub and watch Queued → Processing →
+   Completed / Failed arrive live. "With retries" fails the first two attempts (backoff 2 s, 4 s). *@
+@implements IDisposable
+@inject JobsApiClient JobsApi
+@inject NotificationService Live
+@inject ISnackbar Snackbar
+
+<MudPaper Outlined Class="pa-4" Style="height:100%">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+        <MudText Typo="Typo.h6">Background jobs</MudText>
+        <MudIcon Icon="@Icons.Material.Outlined.Sync" Color="Color.Primary" />
+    </MudStack>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        Each new record queues an indexing job for the AI search (Phase 6). Try the invoice-reader stub:
+    </MudText>
+    <MudStack Row Spacing="2" Class="my-3" Wrap="Wrap.Wrap">
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => QueueAsync(0)" Disabled="_busy">Run demo job</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => QueueAsync(2)" Disabled="_busy">With 2 retries</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => QueueAsync(3)" Disabled="_busy">Fail for good</MudButton>
+    </MudStack>
+
+    @if (_jobs.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">No jobs yet.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense Elevation="0">
+            <tbody>
+                @foreach (var j in _jobs.Take(6))
+                {
+                    <tr>
+                        <td class="text-nowrap">@Fmt.Words(j.Type)</td>
+                        <td>
+                            <MudTooltip Text="@(j.Error ?? string.Empty)" Disabled="j.Error is null">
+                                <MudChip T="string" Size="Size.Small" Color="StatusColor(j.Status)">@j.Status</MudChip>
+                            </MudTooltip>
+                        </td>
+                        <td class="text-nowrap">try @j.Attempts</td>
+                        <td class="text-nowrap"><MudText Typo="Typo.caption" Color="Color.Secondary">@j.UpdatedAt.ToLocalTime().ToString("HH:mm:ss")</MudText></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
+
+@code {
+    private List<JobResponse> _jobs = [];
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.JobChanged += OnJob;
+        try
+        {
+            _jobs = (await JobsApi.ListAsync(10)).ToList();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // Offline: the card just shows no jobs.
+        }
+    }
+
+    private async Task QueueAsync(int failures)
+    {
+        _busy = true;
+        try
+        {
+            var job = await JobsApi.QueueDemoAsync(new DemoJobRequest(failures, 3));
+            Upsert(job);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>A live SignalR event: update that job's row (or add it).</summary>
+    private void OnJob(JobEvent e)
+    {
+        var existing = _jobs.FirstOrDefault(j => j.Id == e.JobId);
+        Upsert(existing is null
+            ? new JobResponse(e.JobId, e.Type, e.Status, e.Attempts, e.Error, null, e.At, e.At)
+            : existing with { Status = e.Status, Attempts = e.Attempts, Error = e.Error, UpdatedAt = e.At });
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Upsert(JobResponse job)
+    {
+        var index = _jobs.FindIndex(j => j.Id == job.Id);
+        if (index >= 0)
+        {
+            // Events can arrive before the POST answer: never move a job back to an earlier status.
+            if (_jobs[index].Status < job.Status || _jobs[index].Attempts < job.Attempts || _jobs[index].Status == job.Status)
+            {
+                _jobs[index] = job;
+            }
+        }
+        else
+        {
+            _jobs.Insert(0, job);
+        }
+    }
+
+    private static Color StatusColor(JobStatus status) => status switch
+    {
+        JobStatus.Queued => Color.Default,
+        JobStatus.Processing => Color.Info,
+        JobStatus.Completed => Color.Success,
+        _ => Color.Error,
+    };
+
+    public void Dispose() => Live.JobChanged -= OnJob;
+}

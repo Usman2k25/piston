@@ -1,5 +1,6 @@
 @* Workshop visits (maintenance, repair, modification, inspection) with part lines. Total = labour + parts. *@
 @inject RecordsApiClient RecordsApi
+@inject OfflineRecordWriter Writer
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 
@@ -172,16 +173,17 @@
             var request = new ServiceRecordRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.OdometerKm, f.Type, f.Category, f.Title ?? "",
                 f.Description, f.Workshop, f.LabourCost,
                 f.Items.Select(i => new ServiceItemRequest(i.PartName ?? "", i.Brand, i.Quantity, i.UnitCost)).ToList());
+            var queued = false;
             if (_editingId is { } id)
             {
                 await RecordsApi.UpdateServiceAsync(id, request);
             }
             else
             {
-                await RecordsApi.AddServiceAsync(Vehicle.Id, request);
+                queued = await Writer.AddServiceAsync(Vehicle.Id, request) == SaveOutcome.Queued;
             }
 
-            Snackbar.Add("Service saved.", Severity.Success);
+            Snackbar.Add(queued ? "Saved on this device. It will sync when you are back online." : "Service saved.", queued ? Severity.Info : Severity.Success);
             _form = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();

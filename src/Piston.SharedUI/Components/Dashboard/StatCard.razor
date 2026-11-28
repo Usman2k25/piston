@@ -1,0 +1,38 @@
+@* One dashboard number with a label, icon and a small detail line. Optional link. *@
+
+<MudPaper Outlined Class="pa-4" Style="height:100%">
+    @if (Href is not null)
+    {
+        <a href="@Href" style="color:inherit;text-decoration:none">@Body</a>
+    }
+    else
+    {
+        @Body
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+
+    [Parameter] public string? Detail { get; set; }
+
+    [Parameter] public string? Href { get; set; }
+
+    [Parameter] public Color ValueColor { get; set; } = Color.Default;
+
+    private RenderFragment Body => @<div>
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">@Label</MudText>
+            <MudIcon Icon="@Icon" Color="Color.Primary" Size="Size.Small" />
+        </MudStack>
+        <MudText Typo="Typo.h5" Class="mt-1" Color="@ValueColor" Style="overflow-wrap:anywhere">@Value</MudText>
+        @if (Detail is not null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Detail</MudText>
+        }
+    </div>;
+}

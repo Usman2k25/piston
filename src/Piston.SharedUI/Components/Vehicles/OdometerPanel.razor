@@ -1,5 +1,7 @@
 @* Odometer history and a quick "add reading" form. Readings lower than the one before are flagged. *@
 @inject RecordsApiClient RecordsApi
+@inject OfflineRecordWriter Writer
+@inject SyncService Sync
 @inject ISnackbar Snackbar
 
 <MudPaper Outlined Class="pa-4">
@@ -88,9 +90,19 @@
         _busy = true;
         try
         {
-            var reading = await RecordsApi.AddOdometerAsync(Vehicle.Id, new AddOdometerReadingRequest(_km!.Value, Fmt.ToDateOnly(_date)));
-            Snackbar.Add(reading.IsFlagged ? "Saved, but flagged: lower than the previous reading." : "Reading saved.",
-                reading.IsFlagged ? Severity.Warning : Severity.Success);
+            var request = new AddOdometerReadingRequest(_km!.Value, Fmt.ToDateOnly(_date));
+            if (Sync.IsOfflineCapable)
+            {
+                // Mobile: goes through the idempotent sync push (or the offline queue); the flag shows in the list.
+                var queued = await Writer.AddOdometerAsync(Vehicle.Id, request) == SaveOutcome.Queued;
+                Snackbar.Add(queued ? "Saved on this device. It will sync when you are back online." : "Reading saved.", queued ? Severity.Info : Severity.Success);
+            }
+            else
+            {
+                var reading = await RecordsApi.AddOdometerAsync(Vehicle.Id, request);
+                Snackbar.Add(reading.IsFlagged ? "Saved, but flagged: lower than the previous reading." : "Reading saved.",
+                    reading.IsFlagged ? Severity.Warning : Severity.Success);
+            }
             _km = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();

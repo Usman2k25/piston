@@ -1,75 +1,182 @@
 @page "/"
-@inject SystemApiClient SystemApi
+@implements IDisposable
+@inject DashboardApiClient DashboardApi
+@inject VehiclesApiClient VehiclesApi
+@inject NotificationService Live
 
 <PageTitle>Dashboard · Piston</PageTitle>
 
 <MudStack Spacing="4">
-    <MudText Typo="Typo.h4" HtmlTag="h1">Dashboard</MudText>
-
-    <MudGrid Spacing="3">
-        @foreach (var card in _cards)
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h4" HtmlTag="h1">Dashboard</MudText>
+        @if (_summary is not null)
         {
-            <MudItem xs="12" sm="6" lg="3">
-                <MudPaper Outlined Class="pa-4">
-                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">@card.Label</MudText>
-                        <MudIcon Icon="@card.Icon" Color="Color.Primary" />
-                    </MudStack>
-                    <MudText Typo="Typo.h4" Class="mt-2">—</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                Updated @Fmt.Date(_summary.GeneratedAt)@(_liveUpdates > 0 ? $" · {_liveUpdates} live update(s)" : string.Empty)
+            </MudText>
+        }
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_summary is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Cars" Icon="@Icons.Material.Outlined.DirectionsCar" Value="@_summary.Vehicles.ToString()"
+                          Detail="@($"{_summary.InStock} in stock · {_summary.Rented} rented · {_summary.Sold} sold")" Href="vehicles" />
+            </MudItem>
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Spend this month" Icon="@Icons.Material.Outlined.Payments" Value="@Fmt.Pkr(_summary.SpendThisMonth)"
+                          Detail="@($"Last month {Fmt.Pkr(_summary.SpendLastMonth)}")" />
+            </MudItem>
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Rental income" Icon="@Icons.Material.Outlined.EventAvailable" Value="@Fmt.Pkr(_summary.RentalIncome)"
+                          Detail="@($"{_summary.ActiveRentals} out now · {_summary.BookingRequests} request(s)")" Href="rentals" />
+            </MudItem>
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Realised profit" Icon="@Icons.Material.Outlined.TrendingUp" Value="@Fmt.Signed(_summary.RealisedProfit)"
+                          Detail="On cars sold" ValueColor="@(_summary.RealisedProfit < 0 ? Color.Error : Color.Default)" />
+            </MudItem>
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Stock at cost" Icon="@Icons.Material.Outlined.Inventory2" Value="@Fmt.Pkr(_summary.StockValueAtCost)"
+                          Detail="@($"{_summary.ForSale} for sale")" />
+            </MudItem>
+            <MudItem xs="6" md="4" lg="2">
+                <StatCard Label="Maintenance" Icon="@Icons.Material.Outlined.Build" Value="@_summary.Maintenance.Count.ToString()"
+                          Detail="@MaintenanceDetail" ValueColor="@(_summary.Maintenance.Any(m => m.State == MaintenanceState.Overdue) ? Color.Error : Color.Default)" />
+            </MudItem>
+        </MudGrid>
+
+        <DashboardCharts Summary="_summary" />
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="6">
+                <MudPaper Outlined Class="pa-4" Style="height:100%">
+                    <MudText Typo="Typo.h6">Upcoming maintenance</MudText>
+                    @if (_summary.Maintenance.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                            Nothing due. Reminders come from service intervals you have confirmed for each car.
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudList T="string" Dense>
+                            @foreach (var m in _summary.Maintenance.Take(8))
+                            {
+                                <MudListItem T="string" Icon="@Icons.Material.Outlined.Build" IconColor="@(m.State == MaintenanceState.Overdue ? Color.Error : Color.Warning)"
+                                             Href="@($"vehicles/{m.VehicleId}")">
+                                    <MudText Typo="Typo.body2"><b>@m.Title</b> · @m.VehicleName</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Due(m)</MudText>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
                 </MudPaper>
             </MudItem>
-        }
-    </MudGrid>
+            <MudItem xs="12" md="6">
+                <JobDemoCard />
+            </MudItem>
+        </MudGrid>
 
-    <MudPaper Outlined Class="pa-4">
-        <MudText Typo="Typo.h6">API connection</MudText>
-        @if (_info is not null)
-        {
-            <MudSimpleTable Dense Elevation="0" Class="mt-2">
-                <tbody>
-                    <tr><td>Service</td><td>@_info.Name</td></tr>
-                    <tr><td>Version</td><td>@_info.Version</td></tr>
-                    <tr><td>Environment</td><td>@_info.Environment</td></tr>
-                    <tr><td>Server time (UTC)</td><td>@_info.ServerTimeUtc.ToString("u")</td></tr>
-                </tbody>
-            </MudSimpleTable>
-        }
-        else if (_error is not null)
-        {
-            <MudAlert Severity="Severity.Error" Class="mt-2">Could not reach the API: @_error</MudAlert>
-        }
-        else
-        {
-            <MudProgressLinear Indeterminate Color="Color.Primary" Class="mt-3" />
-        }
-    </MudPaper>
-
-    <MudText Typo="Typo.body2" Color="Color.Secondary">
-        Summary cards, the records table and charts are filled in during Phases 3–5.
-    </MudText>
+        <DashboardRecordsTable @ref="_table" Vehicles="_vehicles" />
+    }
 </MudStack>
 
 @code {
-    private readonly (string Label, string Icon)[] _cards =
-    [
-        ("Vehicles", Icons.Material.Outlined.DirectionsCar),
-        ("Spend this month", Icons.Material.Outlined.Payments),
-        ("Rental income", Icons.Material.Outlined.EventAvailable),
-        ("Profit", Icons.Material.Outlined.TrendingUp),
-    ];
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(700);
 
-    private ApiInfoResponse? _info;
+    private DashboardSummaryResponse? _summary;
+    private IReadOnlyList<VehicleResponse> _vehicles = [];
+    private DashboardRecordsTable? _table;
     private string? _error;
+    private int _liveUpdates;
+    private CancellationTokenSource? _pending;
+
+    private string MaintenanceDetail => _summary!.Maintenance.Count == 0
+        ? "Nothing due"
+        : $"{_summary.Maintenance.Count(m => m.State == MaintenanceState.Overdue)} overdue";
 
     protected override async Task OnInitializedAsync()
     {
+        Live.DashboardChanged += OnDashboardChanged;
+        Live.RecordSynced += OnRecordSynced;
+        Live.Reconnected += OnReconnected;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
         try
         {
-            _info = await SystemApi.GetInfoAsync();
+            _summary = await DashboardApi.GetSummaryAsync();
+            _vehicles = await VehiclesApi.ListAsync();
+            _error = null;
         }
-        catch (Exception ex) when (ex is HttpRequestException or ApiException or TaskCanceledException)
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
-            _error = ex.Message;
+            _error = _summary is null ? Fmt.Error(ex) : null; // keep showing the last numbers if a refresh fails
         }
+    }
+
+    // SignalR: another device (or this one) changed something. Several events often arrive together
+    // (a booking step sends BookingChanged and DashboardChanged), so wait a moment and reload once.
+    private void OnDashboardChanged(DashboardChangedEvent e) => ScheduleReload();
+
+    private void OnRecordSynced(RecordSyncedEvent e) => ScheduleReload();
+
+    private void OnReconnected() => ScheduleReload();
+
+    private void ScheduleReload()
+    {
+        _pending?.Cancel();
+        var cts = _pending = new CancellationTokenSource();
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(Debounce, cts.Token);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+
+            _liveUpdates++;
+            await LoadAsync();
+            if (_table is not null)
+            {
+                await _table.ReloadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private static string Due(MaintenanceAlertResponse m) => m.State switch
+    {
+        MaintenanceState.NoHistory => "No service of this kind recorded yet",
+        MaintenanceState.Overdue when m.KmLeft < 0 => $"Overdue by {Fmt.Km(-m.KmLeft)}",
+        MaintenanceState.Overdue => $"Overdue since {(m.DueOn is { } d ? Fmt.Date(d) : "—")}",
+        _ => string.Join(" or ", new[]
+        {
+            m.KmLeft is { } km ? $"in {Fmt.Km(km)}" : null,
+            m.DueOn is { } on ? $"by {Fmt.Date(on)}" : null,
+        }.Where(x => x is not null)),
+    };
+
+    public void Dispose()
+    {
+        _pending?.Cancel();
+        Live.DashboardChanged -= OnDashboardChanged;
+        Live.RecordSynced -= OnRecordSynced;
+        Live.Reconnected -= OnReconnected;
     }
 }

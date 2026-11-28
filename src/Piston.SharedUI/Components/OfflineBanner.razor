@@ -1,0 +1,59 @@
+@* Shown above every page on mobile when it matters: offline / showing saved data, changes waiting to sync,
+   and operations the server refused (conflicts) with the server's reason and a Dismiss button. *@
+@implements IDisposable
+@inject SyncService Sync
+@inject CacheStatus Cache
+
+@if (!Sync.IsOnline || Cache.ShowingSavedDataFrom is not null)
+{
+    <MudAlert Severity="Severity.Info" Dense Class="mb-4" Icon="@Icons.Material.Outlined.CloudOff">
+        @if (!Sync.IsOnline)
+        {
+            <span>You are offline. </span>
+        }
+        @if (Cache.ShowingSavedDataFrom is { } at)
+        {
+            <span>Showing data saved on this device at @Fmt.Date(at). </span>
+        }
+        @if (Sync.PendingCount > 0)
+        {
+            <span>@Sync.PendingCount new record(s) will be sent when the connection returns.</span>
+        }
+    </MudAlert>
+}
+else if (Sync.PendingCount > 0)
+{
+    <MudAlert Severity="Severity.Warning" Dense Class="mb-4">
+        @Sync.PendingCount record(s) saved on this device are waiting to sync.
+        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SyncAsync" Disabled="Sync.IsSyncing">
+            @(Sync.IsSyncing ? "Syncing…" : "Sync now")
+        </MudButton>
+    </MudAlert>
+}
+
+@foreach (var conflict in Sync.Conflicts)
+{
+    <MudAlert Severity="Severity.Error" Dense Class="mb-2" ShowCloseIcon CloseIconClicked="() => DismissAsync(conflict.Id)">
+        Not synced: @conflict.Summary (queued @Fmt.Date(conflict.QueuedAt)). The server said: @conflict.Message
+    </MudAlert>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Sync.Changed += Refresh;
+        Cache.Changed += Refresh;
+    }
+
+    private async Task SyncAsync() => await Sync.SyncNowAsync();
+
+    private async Task DismissAsync(Guid id) => await Sync.DismissAsync(id);
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Sync.Changed -= Refresh;
+        Cache.Changed -= Refresh;
+    }
+}

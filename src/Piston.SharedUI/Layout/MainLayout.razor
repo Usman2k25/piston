@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@inject NotificationService Live
+@inject SyncService Sync
 
 <MudThemeProvider Theme="_theme" @bind-IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
@@ -27,6 +29,7 @@
 
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+            <OfflineBanner />
             @Body
         </MudContainer>
     </MudMainContent>
@@ -38,4 +41,11 @@
     private bool _drawerOpen = true;
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    /// <summary>Signed-in screens start the live connection and (on mobile) the offline sync once per app.</summary>
+    protected override void OnInitialized()
+    {
+        Sync.Start();
+        _ = Live.StartAsync(); // not awaited: the page renders while the connection is made
+    }
 }

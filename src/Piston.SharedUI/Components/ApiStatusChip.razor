@@ -1,32 +1,84 @@
-@* Shows whether this client can reach the API. Becomes the live SignalR status chip in Phase 5. *@
-@inject SystemApiClient SystemApi
+@* The live status chip in the app bar: SignalR connection (Live / Reconnecting / Offline), offline
+   changes still waiting to sync, and the latest background job (Queued → Processing → Completed/Failed). *@
+@implements IDisposable
+@inject NotificationService Live
+@inject SyncService Sync
 
-<MudTooltip Text="@_tooltip">
-    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@_color"
-             Icon="@Icons.Material.Filled.Circle" IconColor="@_color">
-        @_label
+<MudTooltip Text="@Tooltip">
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@StateColor"
+             Icon="@Icons.Material.Filled.Circle" IconColor="@StateColor" OnClick="SyncNowAsync">
+        @Label
     </MudChip>
 </MudTooltip>
 
 @code {
-    private string _label = "Connecting";
-    private string _tooltip = "Checking the API...";
-    private Color _color = Color.Default;
+    private JobEvent? _job;
 
-    protected override async Task OnInitializedAsync()
+    private string Label
     {
-        try
+        get
         {
-            var info = await SystemApi.GetInfoAsync();
-            _label = "API online";
-            _tooltip = $"{info.Name} {info.Version} ({info.Environment})";
-            _color = Color.Success;
+            var text = Live.State switch
+            {
+                LiveState.Live => "Live",
+                LiveState.Connecting => "Connecting",
+                LiveState.Reconnecting => "Reconnecting",
+                LiveState.Offline => Sync.IsOfflineCapable && !Sync.IsOnline ? "Offline" : "Not live",
+                _ => "Signed out",
+            };
+            if (Sync.PendingCount > 0)
+            {
+                text += $" · {Sync.PendingCount} to sync";
+            }
+
+            if (_job is { } job && job.Type != JobType.IndexRecord)
+            {
+                text += $" · job {Fmt.Words(job.Status).ToLowerInvariant()}";
+            }
+
+            return text;
         }
-        catch (Exception ex) when (ex is HttpRequestException or ApiException or TaskCanceledException)
-        {
-            _label = "API offline";
-            _tooltip = ex.Message;
-            _color = Color.Error;
-        }
+    }
+
+    private Color StateColor => Live.State switch
+    {
+        LiveState.Live => Sync.PendingCount > 0 ? Color.Warning : Color.Success,
+        LiveState.Connecting or LiveState.Reconnecting => Color.Warning,
+        LiveState.Offline => Color.Error,
+        _ => Color.Default,
+    };
+
+    private string Tooltip => Live.State switch
+    {
+        LiveState.Live => "Connected: changes from your other devices appear here straight away." + PendingHint,
+        LiveState.Offline => "No live connection" + (Live.LastError is null ? "." : $": {Live.LastError}") + " Retrying every 15 seconds." + PendingHint,
+        LiveState.Reconnecting => "Connection lost, reconnecting…" + PendingHint,
+        _ => "Sign in to get live updates.",
+    };
+
+    private string PendingHint => Sync.PendingCount > 0 ? $" {Sync.PendingCount} change(s) saved on this device; tap to sync now." : string.Empty;
+
+    protected override void OnInitialized()
+    {
+        Live.StateChanged += Refresh;
+        Live.JobChanged += OnJob;
+        Sync.Changed += Refresh;
+    }
+
+    private async Task SyncNowAsync() => await Sync.SyncNowAsync();
+
+    private void OnJob(JobEvent e)
+    {
+        _job = e;
+        Refresh();
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Live.StateChanged -= Refresh;
+        Live.JobChanged -= OnJob;
+        Sync.Changed -= Refresh;
     }
 }

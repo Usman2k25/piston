@@ -1,5 +1,6 @@
 @* Fuel fills: list, add, edit, delete. Only full-tank fills are used for km/L (full-to-full method). *@
 @inject RecordsApiClient RecordsApi
+@inject OfflineRecordWriter Writer
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 
@@ -125,16 +126,17 @@
         {
             var f = _form!;
             var request = new FuelEntryRequest(Fmt.ToDateOnly(f.Date) ?? Fmt.Today, f.OdometerKm, f.Litres, f.TotalPrice, f.IsFullTank, f.Station);
+            var queued = false;
             if (_editingId is { } id)
             {
                 await RecordsApi.UpdateFuelAsync(id, request);
             }
             else
             {
-                await RecordsApi.AddFuelAsync(Vehicle.Id, request);
+                queued = await Writer.AddFuelAsync(Vehicle.Id, request) == SaveOutcome.Queued;
             }
 
-            Snackbar.Add("Fuel saved.", Severity.Success);
+            Snackbar.Add(queued ? "Saved on this device. It will sync when you are back online." : "Fuel saved.", queued ? Severity.Info : Severity.Success);
             _form = null;
             await LoadAsync();
             await OnChanged.InvokeAsync();
