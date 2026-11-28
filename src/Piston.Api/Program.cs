@@ -2,7 +2,12 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.OpenApi;
+using Microsoft.AspNetCore.SignalR;
 using Piston.Api.Auth;
+using Piston.Api.Hubs;
+using Piston.Api.Workers;
+using Piston.Application.Common;
+using Piston.Contracts.Notifications;
 using Piston.Api.Middleware;
 using Piston.Application;
 using Piston.Infrastructure;
@@ -14,6 +19,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPistonAuthentication(builder.Configuration);
+
+// ---- Real time (SignalR) and the background job worker ----
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter())); // enums as names, like the REST API
+builder.Services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
+builder.Services.AddSingleton<INotificationPublisher, SignalRNotificationPublisher>();
+builder.Services.AddHostedService<JobWorker>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -88,6 +100,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapControllers();
+app.MapHub<NotificationsHub>("/" + NotificationEvents.HubPath);
 
 // Unknown /api/* routes must be a JSON 404, never the PWA's index.html.
 app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Not Found"));

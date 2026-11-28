@@ -38,6 +38,22 @@ public static class AuthenticationSetup
                     NameClaimType = "name",
                     RoleClaimType = "role",
                 };
+
+                // WebSockets cannot carry an Authorization header from a browser, so the SignalR client sends
+                // the JWT as ?access_token=. Accept it there, and only for the hub path.
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var token = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         services.AddAuthorization();

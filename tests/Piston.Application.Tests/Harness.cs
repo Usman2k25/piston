@@ -1,3 +1,4 @@
+using Piston.Application.Jobs;
 using Piston.Application.Records;
 using Piston.Application.Vehicles;
 using Piston.Domain.Common;
@@ -37,10 +38,18 @@ internal sealed class Harness
 
     public FakeUnitOfWork UnitOfWork { get; } = new();
 
+    public FakeJobRepository Jobs { get; } = new();
+
+    public FakeJobQueue Queue { get; } = new();
+
+    public FakeNotificationPublisher Notifications { get; } = new();
+
+    public JobScheduler Scheduler => new(Jobs, Queue, Notifications);
+
     public FakeCurrentUser User(Guid? id = null) => new(id ?? Owner);
 
     public VehicleRecordWriter Writer(Guid? user = null) =>
-        new(User(user), Vehicles, Records, Audit, UnitOfWork, CostCache, Clock);
+        new(User(user), Vehicles, Records, Audit, UnitOfWork, CostCache, Scheduler, Notifications, Clock);
 
     public VehicleDtoMapper Mapper => new(Storage);
 

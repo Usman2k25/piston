@@ -6,6 +6,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Piston.Application.Auth;
 using Piston.Application.Common;
 using Piston.Application.Costs;
+using Piston.Application.Jobs;
+using Piston.Application.Sync;
+using Piston.Infrastructure.Jobs;
 using Piston.Infrastructure.Caching;
 using Piston.Infrastructure.Storage;
 using Piston.Infrastructure.Identity;
@@ -47,6 +50,13 @@ public static class DependencyInjection
         services.AddScoped<IPassportRepository, PassportRepository>();
         services.AddScoped<IReferenceDataRepository, ReferenceDataRepository>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
+        services.AddScoped<IJobRepository, JobRepository>();
+        services.AddScoped<IProcessedOperationRepository, ProcessedOperationRepository>();
+
+        // ---- Queue: job rows in Postgres + ids on an in-memory channel (read by the API's JobWorker) ----
+        services.AddSingleton<ChannelJobQueue>();
+        services.AddSingleton<IJobQueue>(sp => sp.GetRequiredService<ChannelJobQueue>());
 
         // ---- Files: Supabase Storage (private bucket, signed URLs) ----
         services.AddHttpClient<IFileStorage, SupabaseFileStorage>(client => client.Timeout = TimeSpan.FromSeconds(60));

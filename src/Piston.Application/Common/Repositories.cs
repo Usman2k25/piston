@@ -135,3 +135,10 @@ public interface IDocumentRepository
 
     void Remove(Document document);
 }
+
+/// <summary>Per-car service intervals (MaintenanceSchedules). Phase 5 only reads the owner-confirmed ones.</summary>
+public interface IMaintenanceRepository
+{
+    /// <summary>Confirmed schedules of every car the owner has.</summary>
+    Task<IReadOnlyList<Domain.Maintenance.MaintenanceSchedule>> ListConfirmedForOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
+}

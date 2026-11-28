@@ -16,7 +16,7 @@ public class VehicleHandlerTests
     private readonly FakeUnitOfWork _unitOfWork = new();
 
     private CreateVehicleHandler CreateHandler(Guid user) =>
-        new(new CreateVehicleValidator(_clock), new FakeCurrentUser(user), _vehicles, _records, _audit, _unitOfWork, _clock);
+        new(new CreateVehicleValidator(_clock), new FakeCurrentUser(user), _vehicles, _records, _audit, _unitOfWork, new FakeNotificationPublisher(), _clock);
 
     private static CreateVehicleCommand Cultus(int year = 2019, decimal? price = null, DateOnly? bought = null) =>
         new("Suzuki", "Cultus", year, "VXL", "LEA-19-1234", FuelType.Petrol, Transmission.Manual, "White", 45_000, price, bought, null);

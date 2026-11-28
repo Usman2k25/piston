@@ -25,4 +25,11 @@ public sealed class ProcessedOperation : Entity, IOwned
     public Guid OwnerId { get; private set; }
 
     public Guid? ResultId { get; private set; }
+
+    /// <summary>Set once the operation has created its record (the marker is saved with that record).</summary>
+    public void SetResult(Guid resultId, DateTimeOffset now)
+    {
+        ResultId = Guard.NotEmpty(resultId, "Result id");
+        Touch(now);
+    }
 }

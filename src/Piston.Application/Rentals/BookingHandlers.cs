@@ -12,7 +12,7 @@ namespace Piston.Application.Rentals;
 /// Loads a booking only through its car's owner (someone else's booking = not found) and turns it
 /// into a DTO with car and customer names. Shared by every booking handler.
 /// </summary>
-public sealed class BookingLoader(ICurrentUser currentUser, IRentalRepository rentals, IVehicleRepository vehicles)
+public sealed class BookingLoader(ICurrentUser currentUser, IRentalRepository rentals, IVehicleRepository vehicles, INotificationPublisher notifications)
 {
     public async Task<(RentalBooking Booking, Vehicle Vehicle)?> LoadAsync(Guid bookingId, CancellationToken ct)
     {
@@ -26,6 +26,14 @@ public sealed class BookingLoader(ICurrentUser currentUser, IRentalRepository re
     {
         var customer = await rentals.GetCustomerForOwnerAsync(booking.CustomerId, currentUser.UserId, ct);
         return BookingDto.From(booking, vehicle, customer);
+    }
+
+    /// <summary>After a booking was saved: push BookingChanged (calendar) and DashboardChanged (income), then map it.</summary>
+    public async Task<BookingDto> ChangedAsync(RentalBooking booking, Vehicle vehicle, CancellationToken ct)
+    {
+        await notifications.BookingChangedAsync(vehicle.OwnerId, new BookingChange(booking.Id, vehicle.Id, booking.Status), ct);
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, "Booking:" + booking.Status), ct);
+        return await ToDtoAsync(booking, vehicle, ct);
     }
 }
 
@@ -104,7 +112,7 @@ public sealed class CreateBookingHandler(
         rentals.Add(booking);
         audit.Record(nameof(RentalBooking), booking.Id, "Requested", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 
     /// <summary>The overlap rule (half-open dates) against bookings that hold the car.</summary>
@@ -139,7 +147,7 @@ public sealed class ConfirmBookingHandler(BookingLoader loader, IRentalRepositor
         booking.Confirm(clock.UtcNow);
         audit.Record(nameof(RentalBooking), booking.Id, "Confirmed", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 
@@ -184,7 +192,7 @@ public sealed class CheckOutBookingHandler(IValidator<CheckOutBookingCommand> va
         await writer.RecordOdometerAsync(vehicle, c.OdometerKm, null, OdometerSource.RentalOut, cancellationToken);
         vehicle.MarkRentedOut(writer.Now);
         await writer.SaveAsync(vehicle, nameof(RentalBooking), booking.Id, "CheckedOut", cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 
@@ -222,7 +230,7 @@ public sealed class ReturnBookingHandler(IValidator<ReturnBookingCommand> valida
         await writer.RecordOdometerAsync(vehicle, c.OdometerKm, null, OdometerSource.RentalReturn, cancellationToken);
         vehicle.MarkReturnedFromRent(writer.Now);
         await writer.SaveAsync(vehicle, nameof(RentalBooking), booking.Id, "Returned", cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 
@@ -247,7 +255,7 @@ public sealed class CloseBookingHandler(BookingLoader loader, IAuditLog audit, I
         booking.Close(clock.UtcNow);
         audit.Record(nameof(RentalBooking), booking.Id, "Closed", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 
@@ -266,7 +274,7 @@ public sealed class CancelBookingHandler(BookingLoader loader, IAuditLog audit, 
         booking.Cancel(clock.UtcNow);
         audit.Record(nameof(RentalBooking), booking.Id, "Cancelled", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 
@@ -308,7 +316,7 @@ public sealed class AddPaymentHandler(
         var payment = booking.AddPayment(c.Date, Money.Of(c.Amount), c.Method, c.Kind, c.Reference, clock.UtcNow);
         audit.Record(nameof(RentalPayment), payment.Id, $"Recorded:{c.Kind}", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await loader.ToDtoAsync(booking, vehicle, cancellationToken);
+        return await loader.ChangedAsync(booking, vehicle, cancellationToken);
     }
 }
 

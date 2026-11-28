@@ -80,7 +80,7 @@ public class DocumentHandlerTests
         var civic = _h.AddCivic();
         await Upload().HandleAsync(Pdf(civic.Id));
 
-        var result = await new DeleteVehicleHandler(_h.User(), _h.Vehicles, _h.Documents, _h.Storage, _h.CostCache, _h.Audit, _h.UnitOfWork)
+        var result = await new DeleteVehicleHandler(_h.User(), _h.Vehicles, _h.Documents, _h.Storage, _h.CostCache, _h.Audit, _h.Notifications, _h.UnitOfWork)
             .HandleAsync(new DeleteVehicleCommand(civic.Id));
 
         Assert.True(result.IsSuccess);

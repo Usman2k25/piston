@@ -1,5 +1,6 @@
 using Piston.Application.Common;
 using Piston.Application.Costs;
+using Piston.Application.Jobs;
 using Piston.Domain.Common;
 using Piston.Domain.Records;
 using Piston.Domain.Vehicles;
@@ -11,7 +12,8 @@ namespace Piston.Application.Records;
 /// 1. load the car by Id AND the caller's id (someone else's car = not found),
 /// 2. refuse changes to a sold car,
 /// 3. keep the odometer history (reading + flag) and the car's current odometer in step,
-/// 4. audit, save once, then invalidate the cached cost summary.
+/// 4. audit, save once, then invalidate the cached cost summary,
+/// 5. after the save: queue an IndexRecord job (for fuel, service, expense) and tell the owner's screens.
 /// </summary>
 public sealed class VehicleRecordWriter(
     ICurrentUser currentUser,
@@ -20,6 +22,8 @@ public sealed class VehicleRecordWriter(
     IAuditLog audit,
     IUnitOfWork unitOfWork,
     ICostCacheInvalidator costCache,
+    JobScheduler jobs,
+    INotificationPublisher notifications,
     IClock clock)
 {
     public DateTimeOffset Now => clock.UtcNow;
@@ -47,10 +51,24 @@ public sealed class VehicleRecordWriter(
         return reading;
     }
 
+    /// <summary>Record types whose text the AI will search (Phase 6). Odometer readings and bookings are not indexed.</summary>
+    public static bool IsIndexed(string entityType) => entityType is nameof(FuelEntry) or nameof(ServiceRecord) or nameof(Expense);
+
     public async Task SaveAsync(Vehicle vehicle, string entityType, Guid entityId, string action, CancellationToken cancellationToken)
     {
         audit.Record(entityType, entityId, action, vehicle.Id);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var index = IsIndexed(entityType) && action != "Deleted"
+            ? jobs.Add(vehicle.OwnerId, Domain.Jobs.JobType.IndexRecord, new IndexRecordPayload(vehicle.Id, entityType, entityId))
+            : null;
+
+        await unitOfWork.SaveChangesAsync(cancellationToken); // the record, its audit row and its job: one transaction
         costCache.Invalidate(vehicle.OwnerId, vehicle.Id);
+
+        if (index is not null)
+        {
+            await jobs.StartAsync(index, cancellationToken);
+        }
+
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, $"{entityType}:{action}"), cancellationToken);
     }
 }

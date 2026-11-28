@@ -62,6 +62,7 @@ public sealed class CreateVehicleHandler(
     IRecordRepository records,
     IAuditLog audit,
     IUnitOfWork unitOfWork,
+    INotificationPublisher notifications,
     IClock clock) : ICommandHandler<CreateVehicleCommand, Result<VehicleDto>>
 {
     public async Task<Result<VehicleDto>> HandleAsync(CreateVehicleCommand command, CancellationToken cancellationToken = default)
@@ -94,6 +95,7 @@ public sealed class CreateVehicleHandler(
         audit.Record(nameof(Vehicle), vehicle.Id, "Created", vehicle.Id);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, "Vehicle:Created"), cancellationToken);
         return VehicleDto.From(vehicle);
     }
 }
@@ -143,6 +145,7 @@ public sealed class ChangeVehicleStatusHandler(
     VehicleDtoMapper mapper,
     IAuditLog audit,
     IUnitOfWork unitOfWork,
+    INotificationPublisher notifications,
     IClock clock) : ICommandHandler<ChangeVehicleStatusCommand, Result<VehicleDto>>
 {
     public async Task<Result<VehicleDto>> HandleAsync(ChangeVehicleStatusCommand command, CancellationToken cancellationToken = default)
@@ -161,6 +164,7 @@ public sealed class ChangeVehicleStatusHandler(
         vehicle.ChangeStatus(command.Status, clock.UtcNow);
         audit.Record(nameof(Vehicle), vehicle.Id, $"Status:{command.Status}", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, "Vehicle:Status"), cancellationToken);
         return await mapper.ToDtoAsync(vehicle, cancellationToken);
     }
 }
@@ -176,6 +180,7 @@ public sealed class DeleteVehicleHandler(
     IFileStorage storage,
     ICostCacheInvalidator costCache,
     IAuditLog audit,
+    INotificationPublisher notifications,
     IUnitOfWork unitOfWork) : ICommandHandler<DeleteVehicleCommand, Result>
 {
     public async Task<Result> HandleAsync(DeleteVehicleCommand command, CancellationToken cancellationToken = default)
@@ -196,6 +201,7 @@ public sealed class DeleteVehicleHandler(
         audit.Record(nameof(Vehicle), vehicle.Id, "Deleted", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         costCache.Invalidate(vehicle.OwnerId, vehicle.Id);
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, "Vehicle:Deleted"), cancellationToken);
 
         if (keys.Count > 0)
         {

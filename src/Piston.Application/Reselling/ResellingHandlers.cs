@@ -64,6 +64,7 @@ public sealed class RecordSaleHandler(
     ICostCacheInvalidator costCache,
     IAuditLog audit,
     IUnitOfWork unitOfWork,
+    INotificationPublisher notifications,
     IClock clock) : ICommandHandler<RecordSaleCommand, Result<VehicleDto>>
 {
     public async Task<Result<VehicleDto>> HandleAsync(RecordSaleCommand c, CancellationToken cancellationToken = default)
@@ -89,6 +90,7 @@ public sealed class RecordSaleHandler(
         audit.Record(nameof(Vehicle), vehicle.Id, "Sold", vehicle.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         costCache.Invalidate(vehicle.OwnerId, vehicle.Id);
+        await notifications.DashboardChangedAsync(vehicle.OwnerId, new DashboardChange(vehicle.Id, "Vehicle:Sold"), cancellationToken);
         return await mapper.ToDtoAsync(vehicle, cancellationToken);
     }
 }

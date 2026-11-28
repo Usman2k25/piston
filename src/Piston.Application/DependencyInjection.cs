@@ -42,6 +42,14 @@ public static class DependencyInjection
         services.AddScoped<Reselling.ProfitCalculator>();
         services.AddScoped<Passports.PublicPassportBuilder>();
 
+        // Background jobs: the scheduler (enqueue after save), the runner (one attempt) and every IJobHandler.
+        services.AddScoped<Jobs.JobScheduler>();
+        services.AddScoped<Jobs.JobRunner>();
+        foreach (var type in handlers.Where(t => typeof(Jobs.IJobHandler).IsAssignableFrom(t)))
+        {
+            services.AddScoped(typeof(Jobs.IJobHandler), type);
+        }
+
         return services;
     }
 }

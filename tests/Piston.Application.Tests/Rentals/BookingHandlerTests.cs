@@ -13,7 +13,7 @@ public class BookingHandlerTests
 {
     private readonly Harness _h = new();
 
-    private BookingLoader Loader(Guid? user = null) => new(_h.User(user), _h.Rentals, _h.Vehicles);
+    private BookingLoader Loader(Guid? user = null) => new(_h.User(user), _h.Rentals, _h.Vehicles, _h.Notifications);
 
     private CreateBookingHandler Create(Guid? user = null) =>
         new(new CreateBookingValidator(), _h.User(user), _h.Vehicles, _h.Rentals, Loader(user), _h.Audit, _h.UnitOfWork);
@@ -148,7 +148,7 @@ public class BookingHandlerTests
     {
         var (car, renter) = Setup();
         await ConfirmedAsync(car.Id, renter.Id, 1, 4);
-        var sell = new RecordSaleHandler(new RecordSaleValidator(_h.Clock), _h.User(), _h.Vehicles, _h.Rentals, _h.Mapper, _h.CostCache, _h.Audit, _h.UnitOfWork, _h.Clock);
+        var sell = new RecordSaleHandler(new RecordSaleValidator(_h.Clock), _h.User(), _h.Vehicles, _h.Rentals, _h.Mapper, _h.CostCache, _h.Audit, _h.UnitOfWork, _h.Notifications, _h.Clock);
 
         var result = await sell.HandleAsync(new RecordSaleCommand(car.Id, 2_700_000, _h.Clock.Today, "Bilal"));
 

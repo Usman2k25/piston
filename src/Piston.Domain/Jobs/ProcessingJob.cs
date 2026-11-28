@@ -67,6 +67,22 @@ public sealed class ProcessingJob : Entity, IOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// A job found "Processing" at start-up was interrupted by a restart (the worker died mid-way).
+    /// It goes back to Queued; the attempt it used still counts.
+    /// </summary>
+    public void Requeue(DateTimeOffset now)
+    {
+        if (Status != JobStatus.Processing)
+        {
+            throw new DomainException("invalid_job_state", "Only an interrupted (processing) job can be requeued.");
+        }
+
+        Status = Attempts >= MaxAttempts ? JobStatus.Failed : JobStatus.Queued;
+        Error = Status == JobStatus.Failed ? "Interrupted too many times." : null;
+        Touch(now);
+    }
+
     public void Complete(string resultJson, DateTimeOffset now)
     {
         EnsureProcessing();
