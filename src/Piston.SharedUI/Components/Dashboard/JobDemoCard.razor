@@ -11,7 +11,7 @@
         <MudIcon Icon="@Icons.Material.Outlined.Sync" Color="Color.Primary" />
     </MudStack>
     <MudText Typo="Typo.caption" Color="Color.Secondary">
-        Each new record queues an indexing job for the AI search (Phase 6). Try the invoice-reader stub:
+        Each new record queues an indexing job for the AI search. Try a demo job (it reads no invoice):
     </MudText>
     <MudStack Row Spacing="2" Class="my-3" Wrap="Wrap.Wrap">
         <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => QueueAsync(0)" Disabled="_busy">Run demo job</MudButton>

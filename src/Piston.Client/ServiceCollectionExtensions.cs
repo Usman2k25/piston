@@ -52,6 +52,8 @@ public static class ServiceCollectionExtensions
         Authenticated<DashboardApiClient>(services, normalised);
         Authenticated<JobsApiClient>(services, normalised);
         Authenticated<SyncApiClient>(services, normalised);
+        Authenticated<AiApiClient>(services, normalised);
+        Authenticated<AdminApiClient>(services, normalised);
 
         return services;
     }

@@ -1,0 +1,159 @@
+@* Insights (facts found by Piston's rules, optionally explained by the AI) and resale readiness
+   (what a buyer will check, plus an optional AI-written listing text). Both work with the AI off. *@
+@inject AiApiClient AiApi
+@inject ISnackbar Snackbar
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="7">
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h6">Insights</MudText>
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.AutoAwesome"
+                           OnClick="ExplainAsync" Disabled="_busy || _insights is not { Facts.Count: > 0 }">Explain with AI</MudButton>
+            </MudStack>
+            @if (_insights is null)
+            {
+                <MudProgressLinear Indeterminate Color="Color.Primary" Class="my-2" />
+            }
+            else if (_insights.Facts.Count == 0)
+            {
+                <MudText Color="Color.Secondary" Class="mt-2">Nothing unusual found in this car's records.</MudText>
+            }
+            else
+            {
+                @foreach (var f in _insights.Facts)
+                {
+                    <MudAlert Severity="SeverityOf(f.Severity)" Dense Class="my-2">
+                        <b>@f.Title.</b> @f.Detail
+                    </MudAlert>
+                }
+            }
+            @if (_insights?.Explanation is { } words)
+            {
+                <MudPaper Elevation="0" Class="pa-3 mt-2" Style="background:var(--mud-palette-background-gray)">
+                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@Fmt.Rich(words)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Written by AI from the facts above.</MudText>
+                </MudPaper>
+            }
+            else if (_insights?.Notice is { } notice)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@notice</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="5">
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h6">Resale readiness</MudText>
+                @if (_readiness is { } r)
+                {
+                    <MudChip T="string" Color="@(r.Score >= 80 ? Color.Success : r.Score >= 50 ? Color.Warning : Color.Error)">@r.Score%</MudChip>
+                }
+            </MudStack>
+            @if (_readiness is null)
+            {
+                <MudProgressLinear Indeterminate Color="Color.Primary" Class="my-2" />
+            }
+            else
+            {
+                <MudList T="string" Dense>
+                    @foreach (var c in _readiness.Checks)
+                    {
+                        <MudListItem T="string" Icon="@(c.Passed ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.Cancel)"
+                                     IconColor="@(c.Passed ? Color.Success : Color.Warning)">
+                            <MudText Typo="Typo.body2"><b>@c.Title</b></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@c.Detail</MudText>
+                        </MudListItem>
+                    }
+                </MudList>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.AutoAwesome" OnClick="DraftAsync" Disabled="_busy">
+                    Draft a listing text
+                </MudButton>
+                @if (_readiness.ListingDraft is { } listing)
+                {
+                    <MudTextField T="string" Value="listing" Lines="6" ReadOnly Variant="Variant.Outlined" Class="mt-2"
+                                  HelperText="AI draft from your records. Check it before posting." />
+                }
+                else if (_readiness.Notice is { } notice)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@notice</MudText>
+                }
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    /// <summary>Bumped by the page after any record change, so the facts are recalculated.</summary>
+    [Parameter] public int Version { get; set; }
+
+    private VehicleInsightsResponse? _insights;
+    private ResaleReadinessResponse? _readiness;
+    private bool _busy;
+
+    private (Guid, int)? _loaded;
+
+    /// <summary>Only when the car or its records changed: the parent re-renders often (live events).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (Vehicle.Id, Version))
+        {
+            return;
+        }
+
+        _loaded = (Vehicle.Id, Version);
+        try
+        {
+            _insights = await AiApi.GetInsightsAsync(Vehicle.Id);
+            _readiness = await AiApi.GetResaleReadinessAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Warning);
+        }
+    }
+
+    private async Task ExplainAsync()
+    {
+        _busy = true;
+        try
+        {
+            _insights = await AiApi.GetInsightsAsync(Vehicle.Id, explain: true);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DraftAsync()
+    {
+        _busy = true;
+        try
+        {
+            _readiness = await AiApi.GetResaleReadinessAsync(Vehicle.Id, draft: true);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static Severity SeverityOf(InsightSeverity s) => s switch
+    {
+        InsightSeverity.Alert => Severity.Error,
+        InsightSeverity.Warning => Severity.Warning,
+        _ => Severity.Info,
+    };
+}

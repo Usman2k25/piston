@@ -119,6 +119,15 @@ else
             <MudTabPanel Text="Passport" Icon="@Icons.Material.Outlined.QrCode2">
                 <VehiclePassportsTab Vehicle="v" />
             </MudTabPanel>
+            <MudTabPanel Text="Maintenance" Icon="@Icons.Material.Outlined.EventRepeat">
+                <MaintenanceTab Vehicle="v" Version="_version" />
+            </MudTabPanel>
+            <MudTabPanel Text="Insights" Icon="@Icons.Material.Outlined.AutoAwesome">
+                <InsightsTab Vehicle="v" Version="_version" />
+                <MudButton Href="@($"ai?vehicle={v.Id}")" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Forum" Class="mt-3">
+                    Ask the AI about this car
+                </MudButton>
+            </MudTabPanel>
         </MudTabs>
     </MudStack>
 }
@@ -134,8 +143,11 @@ else
 
     protected override void OnInitialized() => _tab = Tab switch
     {
+        "timeline" => 1,
         "rentals" => 6,
         "passport" => 7,
+        "maintenance" => 8,
+        "insights" => 9,
         _ => 0,
     };
 

@@ -37,6 +37,8 @@ else
 
         <MudAlert Severity="Severity.Info" Icon="@Icons.Material.Outlined.Info">@p.Notice</MudAlert>
 
+        <PassportAskPanel Token="@Token" />
+
         @if (p.Vehicle is { } v)
         {
             <MudPaper Outlined>

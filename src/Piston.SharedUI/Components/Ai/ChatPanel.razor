@@ -1,0 +1,193 @@
+@* Vehicle chat: pick a car (or all), ask, read the answer with its source chips. Conversations are saved. *@
+@inject AiApiClient AiApi
+@inject VehiclesApiClient VehiclesApi
+@inject ISnackbar Snackbar
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="3">
+        <MudPaper Outlined Class="pa-2">
+            <MudButton FullWidth Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewConversation" Class="mb-2">New chat</MudButton>
+            @if (_conversations.Count == 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="pa-2">Your conversations appear here.</MudText>
+            }
+            <MudList T="Guid" Dense SelectedValue="_conversationId ?? Guid.Empty" SelectedValueChanged="OpenAsync">
+                @foreach (var c in _conversations)
+                {
+                    <MudListItem T="Guid" Value="c.Id" Icon="@Icons.Material.Outlined.ChatBubbleOutline">
+                        <MudText Typo="Typo.body2" Style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@c.Title</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@CarName(c.VehicleId) · @Fmt.Date(c.UpdatedAt)</MudText>
+                    </MudListItem>
+                }
+            </MudList>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="9">
+        <MudStack Spacing="2">
+            <MudSelect T="Guid?" Label="Ask about" Value="_vehicleId" ValueChanged="CarChanged" Variant="Variant.Outlined" Dense
+                       Disabled="_conversationId is not null" HelperText="@(_conversationId is null ? "Choose a car to search its records first." : "A conversation stays on one car; start a new chat to switch.")">
+                <MudSelectItem T="Guid?" Value="null">All my cars</MudSelectItem>
+                @foreach (var v in _vehicles)
+                {
+                    <MudSelectItem T="Guid?" Value="v.Id">@($"{v.Year} {v.Make} {v.Model}{(v.RegistrationNo is null ? "" : " · " + v.RegistrationNo)}")</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudPaper Outlined Class="pa-3" Style="min-height:320px">
+                @if (_messages.Count == 0)
+                {
+                    <MudText Color="Color.Secondary" Class="mb-2">Ask anything about your car's history, costs or upkeep. Answers come from your own records and Piston's guides, with sources.</MudText>
+                    <MudStack Row Wrap="Wrap.Wrap" Spacing="1">
+                        @foreach (var q in Examples)
+                        {
+                            <MudChip T="string" Variant="Variant.Outlined" OnClick="() => AskAsync(q)" Disabled="_busy">@q</MudChip>
+                        }
+                    </MudStack>
+                }
+                @foreach (var m in _messages)
+                {
+                    <div class="@(m.Role == AiMessageRole.User ? "d-flex justify-end" : "d-flex justify-start") my-2">
+                        <MudPaper Elevation="0" Class="pa-3" Style="@($"max-width:85%;border-radius:12px;{(m.Role == AiMessageRole.User ? "background:var(--mud-palette-primary);color:var(--mud-palette-primary-text)" : "background:var(--mud-palette-background-gray)")}")">
+                            <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@(m.Role == AiMessageRole.Assistant ? Fmt.Rich(m.Content) : (MarkupString)System.Net.WebUtility.HtmlEncode(m.Content))</MudText>
+                            @if (m.Role == AiMessageRole.Assistant)
+                            {
+                                @if (m.Notice is not null)
+                                {
+                                    <MudAlert Severity="Severity.Warning" Dense Class="mt-2">@m.Notice</MudAlert>
+                                }
+                                <SourceChips Sources="m.Sources" Tools="m.Tools" />
+                            }
+                        </MudPaper>
+                    </div>
+                }
+                @if (_busy)
+                {
+                    <MudStack Row AlignItems="AlignItems.Center" Spacing="2" Class="my-2">
+                        <MudProgressCircular Size="Size.Small" Indeterminate Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Searching your records and asking the assistant…</MudText>
+                    </MudStack>
+                }
+            </MudPaper>
+
+            <MudStack Row AlignItems="AlignItems.Start" Spacing="2">
+                <MudTextField T="string" @bind-Value="_question" Label="Your question" Variant="Variant.Outlined" Lines="2" MaxLength="2000"
+                              Immediate OnKeyDown="KeyAsync" Disabled="_busy" Class="flex-grow-1" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.Send" OnClick="() => AskAsync(_question)"
+                           Disabled="_busy || string.IsNullOrWhiteSpace(_question)" Class="mt-2">Ask</MudButton>
+            </MudStack>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">The assistant answers from records you entered; it can be wrong. Numbers come from Piston's calculations.</MudText>
+        </MudStack>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private static readonly string[] Examples =
+    [
+        "When was my last oil change?",
+        "What does a radiator do?",
+        "How much have I spent on this car and is my oil change due?",
+        "What is my fuel economy?",
+    ];
+
+    [Parameter] public Guid? StartVehicleId { get; set; }
+
+    private List<VehicleResponse> _vehicles = [];
+    private List<AiConversationSummaryResponse> _conversations = [];
+    private readonly List<ChatLine> _messages = [];
+    private Guid? _vehicleId;
+    private Guid? _conversationId;
+    private string _question = string.Empty;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vehicleId = StartVehicleId;
+        try
+        {
+            _vehicles = (await VehiclesApi.ListAsync()).ToList();
+            _conversations = (await AiApi.ListConversationsAsync()).ToList();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Warning);
+        }
+    }
+
+    private string CarName(Guid? id) =>
+        id is null ? "All cars" : _vehicles.FirstOrDefault(v => v.Id == id) is { } v ? $"{v.Make} {v.Model}" : "Car";
+
+    private void NewConversation()
+    {
+        _conversationId = null;
+        _messages.Clear();
+    }
+
+    private void CarChanged(Guid? id)
+    {
+        _vehicleId = id;
+        NewConversation();
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        if (id == Guid.Empty || id == _conversationId)
+        {
+            return;
+        }
+
+        try
+        {
+            var c = await AiApi.GetConversationAsync(id);
+            _conversationId = c.Id;
+            _vehicleId = c.VehicleId;
+            _messages.Clear();
+            _messages.AddRange(c.Messages.Select(m => new ChatLine(m.Role, m.Content, m.Sources, [], null)));
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        if (e is { Key: "Enter", ShiftKey: false } && !string.IsNullOrWhiteSpace(_question))
+        {
+            await AskAsync(_question);
+        }
+    }
+
+    private async Task AskAsync(string question)
+    {
+        question = question.Trim();
+        if (question.Length == 0 || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _question = string.Empty;
+        _messages.Add(new ChatLine(AiMessageRole.User, question, [], [], null));
+        try
+        {
+            var answer = await AiApi.AskAsync(new AskAiRequest(question, _conversationId, _conversationId is null ? _vehicleId : null));
+            _messages.Add(new ChatLine(AiMessageRole.Assistant, answer.Answer, answer.Sources, answer.ToolsUsed, answer.Notice));
+            if (_conversationId is null)
+            {
+                _conversationId = answer.ConversationId;
+                _conversations.Insert(0, new AiConversationSummaryResponse(answer.ConversationId, _vehicleId, question.Length > 80 ? question[..80] + "…" : question, answer.At));
+            }
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _messages.Add(new ChatLine(AiMessageRole.Assistant, Fmt.Error(ex), [], [], "The question was not answered."));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed record ChatLine(AiMessageRole Role, string Content, IReadOnlyList<AiSourceResponse> Sources, IReadOnlyList<string> Tools, string? Notice);
+}

@@ -1,0 +1,219 @@
+@* Maintenance planner: intervals the owner confirmed → due / overdue by km and months (calculated by Piston).
+   Suggestions from the standard list never raise reminders until the owner confirms them. *@
+@inject AiApiClient AiApi
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    <MudStack Row Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.PlaylistAdd" OnClick="SuggestAsync" Disabled="_busy">Add suggested intervals</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _adding = !_adding">Add my own</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.AutoAwesome" OnClick="ExplainAsync"
+                   Disabled="_busy || _plan is null || !_plan.Items.Any(i => i.IsConfirmed)">Explain with AI</MudButton>
+    </MudStack>
+
+    @if (_adding)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4"><MudTextField T="string" Label="What" @bind-Value="_new.Title" Placeholder="e.g. Engine oil and filter" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="3">
+                    <MudSelect T="ServiceCategory" Label="Category" @bind-Value="_new.Category" Variant="Variant.Outlined"
+                               HelperText="Matched against your service records' category">
+                        @foreach (var c in Enum.GetValues<ServiceCategory>())
+                        {
+                            <MudSelectItem Value="c">@Fmt.Words(c)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="2"><MudNumericField T="int?" Label="Every km" @bind-Value="_new.IntervalKm" Min="100" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="6" sm="2"><MudNumericField T="int?" Label="Every months" @bind-Value="_new.IntervalMonths" Min="1" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="1" Class="d-flex align-center"><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddAsync" Disabled="_busy">Add</MudButton></MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+
+    @if (_plan?.Explanation is { } words)
+    {
+        <MudAlert Severity="Severity.Info" Icon="@Icons.Material.Outlined.AutoAwesome">
+            <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@Fmt.Rich(words)</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Written by AI from the plan below; the due dates are Piston's calculation.</MudText>
+        </MudAlert>
+    }
+    else if (_plan?.Notice is { } notice)
+    {
+        <MudAlert Severity="Severity.Normal" Dense>@notice</MudAlert>
+    }
+
+    @if (_plan is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_plan.Items.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No intervals yet. Add the suggested ones and confirm those that match your car's manual.</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Elevation="0">
+                <thead><tr><th>What</th><th>Interval</th><th>Last done</th><th>Next due</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var i in _plan.Items)
+                    {
+                        <tr style="@(i.IsConfirmed ? "" : "opacity:.75")">
+                            <td>@i.Title <MudText Typo="Typo.caption" Color="Color.Secondary">@Fmt.Words(i.Category)</MudText></td>
+                            <td class="text-nowrap">@Interval(i)</td>
+                            <td>@(i.LastServiceDate is { } d ? $"{Fmt.Date(d)} · {Fmt.Km(i.LastServiceKm)}" : "—")</td>
+                            <td class="text-nowrap">
+                                @if (i.IsConfirmed && i.State != MaintenanceState.NoHistory)
+                                {
+                                    @(string.Join(" or ", new[] { i.DueAtKm is { } km ? Fmt.Km(km) : null, i.DueOn is { } on ? Fmt.Date(on) : null }.Where(x => x is not null)))
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td>
+                                @if (!i.IsConfirmed)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Suggested — confirm</MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="StateColor(i.State)">@StateText(i)</MudChip>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                @if (!i.IsConfirmed)
+                                {
+                                    <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => ConfirmAsync(i)" Disabled="_busy">Confirm</MudButton>
+                                }
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(i)" Disabled="_busy" aria-label="Remove interval" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Current odometer @Fmt.Km(_plan.CurrentOdometerKm). Due = last matching service + interval, whichever of km or months comes first.
+            Check suggested intervals against your owner's manual before confirming.
+        </MudText>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public VehicleResponse Vehicle { get; set; } = default!;
+
+    private MaintenancePlanResponse? _plan;
+    private bool _busy;
+    private bool _adding;
+    private NewSchedule _new = new();
+
+    private (Guid, int)? _loaded;
+
+    /// <summary>Bumped by the page after any record change (odometer, new service), so due dates are recalculated.</summary>
+    [Parameter] public int Version { get; set; }
+
+    /// <summary>Only when the car or its records changed: the parent re-renders often (live events).</summary>
+    protected override Task OnParametersSetAsync()
+    {
+        if (_loaded == (Vehicle.Id, Version))
+        {
+            return Task.CompletedTask;
+        }
+
+        _loaded = (Vehicle.Id, Version);
+        return RunAsync(() => AiApi.GetMaintenancePlanAsync(Vehicle.Id));
+    }
+
+    private Task SuggestAsync() => RunAsync(() => AiApi.SuggestSchedulesAsync(Vehicle.Id));
+
+    private Task ExplainAsync() => RunAsync(() => AiApi.GetMaintenancePlanAsync(Vehicle.Id, explain: true));
+
+    private Task ConfirmAsync(MaintenancePlanItemResponse i) =>
+        RunAsync(() => AiApi.ConfirmScheduleAsync(i.ScheduleId, new ConfirmScheduleRequest(i.IntervalKm, i.IntervalMonths)), "Interval confirmed.");
+
+    private async Task AddAsync()
+    {
+        var ok = await RunAsync(() => AiApi.AddScheduleAsync(Vehicle.Id, new AddScheduleRequest(_new.Category, _new.Title ?? string.Empty, _new.IntervalKm, _new.IntervalMonths)), "Interval added.");
+        if (ok)
+        {
+            _new = new NewSchedule();
+            _adding = false;
+        }
+    }
+
+    private async Task DeleteAsync(MaintenancePlanItemResponse i)
+    {
+        _busy = true;
+        try
+        {
+            await AiApi.DeleteScheduleAsync(i.ScheduleId);
+            _plan = await AiApi.GetMaintenancePlanAsync(Vehicle.Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<Task<MaintenancePlanResponse>> call, string? done = null)
+    {
+        _busy = true;
+        try
+        {
+            _plan = await call();
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Interval(MaintenancePlanItemResponse i) =>
+        string.Join(" / ", new[] { i.IntervalKm is { } km ? Fmt.Km(km) : null, i.IntervalMonths is { } m ? $"{m} months" : null }.Where(x => x is not null));
+
+    private static Color StateColor(MaintenanceState? s) => s switch
+    {
+        MaintenanceState.Overdue => Color.Error,
+        MaintenanceState.DueSoon => Color.Warning,
+        MaintenanceState.NoHistory => Color.Info,
+        _ => Color.Success,
+    };
+
+    private static string StateText(MaintenancePlanItemResponse i) => i.State switch
+    {
+        MaintenanceState.Overdue => "Overdue",
+        MaintenanceState.DueSoon => $"Due soon{(i.KmLeft is { } k ? $" · {Fmt.Km(k)}" : "")}{(i.DaysLeft is { } d ? $" · {d} days" : "")}",
+        MaintenanceState.NoHistory => "No record yet",
+        _ => "OK",
+    };
+
+    private sealed class NewSchedule
+    {
+        public string? Title { get; set; }
+
+        public ServiceCategory Category { get; set; } = ServiceCategory.Oil;
+
+        public int? IntervalKm { get; set; } = 5000;
+
+        public int? IntervalMonths { get; set; } = 6;
+    }
+}

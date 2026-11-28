@@ -1,0 +1,51 @@
+@* The sources an AI answer used: the owner's records (with a link to the car), invoices, and guides.
+   Hover (or tap) a chip to read the quoted text. *@
+
+@if (Sources.Count > 0 || Tools.Count > 0)
+{
+    <MudStack Row Spacing="1" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mt-2">
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Sources:</MudText>
+        @foreach (var s in Sources)
+        {
+            <MudTooltip Text="@s.Snippet" Placement="Placement.Top">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="ColorOf(s)" Icon="@IconOf(s)"
+                         Href="@(s.VehicleId is { } v && LinkRecords ? $"vehicles/{v}?tab=timeline" : null)">
+                    @s.Ref · @s.Title@(s.PageNumber is { } p ? $" (p. {p})" : "")
+                </MudChip>
+            </MudTooltip>
+        }
+        @foreach (var t in Tools)
+        {
+            <MudTooltip Text="Exact numbers calculated by Piston from your records">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info" Icon="@Icons.Material.Outlined.Calculate">@ToolName(t)</MudChip>
+            </MudTooltip>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<AiSourceResponse> Sources { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<string> Tools { get; set; } = [];
+
+    /// <summary>Owner screens link record chips to the car; the public passport page does not.</summary>
+    [Parameter] public bool LinkRecords { get; set; } = true;
+
+    private static string ToolName(string tool) => tool switch
+    {
+        "GetCostSummary" => "Cost summary",
+        "GetLastService" => "Last service",
+        "GetFuelStats" => "Fuel stats",
+        _ => tool,
+    };
+
+    private static Color ColorOf(AiSourceResponse s) => s.Scope == KnowledgeScope.Global ? Color.Secondary : Color.Primary;
+
+    private static string IconOf(AiSourceResponse s) => s.SourceType switch
+    {
+        KnowledgeSourceType.Record => Icons.Material.Outlined.Build,
+        KnowledgeSourceType.Invoice => Icons.Material.Outlined.Receipt,
+        KnowledgeSourceType.Manual => Icons.Material.Outlined.MenuBook,
+        _ => Icons.Material.Outlined.School,
+    };
+}

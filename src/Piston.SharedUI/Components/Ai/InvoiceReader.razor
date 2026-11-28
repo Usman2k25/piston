@@ -1,0 +1,332 @@
+@* Invoice reader: upload → background job (live status over SignalR) → draft to review and edit → confirm.
+   Nothing becomes a record until "Save as service record" is pressed. *@
+@implements IDisposable
+@inject AiApiClient AiApi
+@inject VehiclesApiClient VehiclesApi
+@inject NotificationService Live
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6">Read an invoice</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            Upload a workshop invoice (PDF or photo). Piston reads it in the background and proposes a service record for you to check.
+        </MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="7">
+                <MudSelect T="Guid?" Label="Car" @bind-Value="_vehicleId" Variant="Variant.Outlined" Dense>
+                    @foreach (var v in _vehicles.Where(v => v.Status != VehicleStatus.Sold))
+                    {
+                        <MudSelectItem T="Guid?" Value="v.Id">@($"{v.Year} {v.Make} {v.Model}{(v.RegistrationNo is null ? "" : " · " + v.RegistrationNo)}")</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="5" Class="d-flex align-center">
+                <MudButton HtmlTag="label" for="invoice-input" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
+                           Disabled="_vehicleId is null || _uploading">
+                    @(_uploading ? "Uploading…" : "Choose invoice")
+                </MudButton>
+                <InputFile id="invoice-input" OnChange="UploadAsync" accept="application/pdf,image/*" hidden disabled="@(_vehicleId is null || _uploading)" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (_job is not null)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                @if (_job.Status is JobStatus.Queued or JobStatus.Processing)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate Color="Color.Primary" />
+                }
+                <MudText><b>@_fileName</b></MudText>
+                <MudChip T="string" Size="Size.Small" Color="StatusColor(_job.Status)">@_job.Status</MudChip>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">attempt @_job.Attempts</MudText>
+            </MudStack>
+            @if (_job is { Status: JobStatus.Failed, Error: { } error })
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-2">@error</MudAlert>
+            }
+        </MudPaper>
+    }
+
+    @if (_result is { } r && _form is { } f)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudText Typo="Typo.h6">Draft service record</MudText>
+                <MudChip T="string" Size="Size.Small" Color="@(r.AiUsed ? Color.Info : Color.Default)" Icon="@Icons.Material.Outlined.AutoAwesome">
+                    @(r.AiUsed ? "Filled in by AI: check every field" : "Fill in by hand")
+                </MudChip>
+            </MudStack>
+            @if (r.Notice is not null)
+            {
+                <MudAlert Severity="Severity.Info" Dense Class="my-2">@r.Notice</MudAlert>
+            }
+            @foreach (var w in r.Draft.Warnings)
+            {
+                <MudAlert Severity="Severity.Warning" Dense Class="my-1">@w</MudAlert>
+            }
+
+            @if (r.ConfirmedServiceId is { } saved)
+            {
+                <MudAlert Severity="Severity.Success" Class="my-2">
+                    Saved as a service record@(r.ConfirmedAt is { } at ? " on " + Fmt.Date(at) : "").
+                    <MudLink Href="@($"vehicles/{r.VehicleId}")">Open the car</MudLink>
+                </MudAlert>
+            }
+            else
+            {
+                <MudGrid Spacing="2" Class="mt-1">
+                    <MudItem xs="12" sm="8"><MudTextField T="string" Label="Title" @bind-Value="f.Title" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudDatePicker Label="Date" @bind-Date="f.Date" MaxDate="DateTime.Today" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudSelect T="ServiceType" Label="Type" @bind-Value="f.Type" Variant="Variant.Outlined">
+                            @foreach (var t in Enum.GetValues<ServiceType>())
+                            {
+                                <MudSelectItem Value="t">@Fmt.Words(t)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="4">
+                        <MudSelect T="ServiceCategory" Label="Category" @bind-Value="f.Category" Variant="Variant.Outlined">
+                            @foreach (var c in Enum.GetValues<ServiceCategory>())
+                            {
+                                <MudSelectItem Value="c">@Fmt.Words(c)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="4"><MudNumericField T="int?" Label="Odometer (km)" @bind-Value="f.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="8"><MudTextField T="string" Label="Workshop" @bind-Value="f.Workshop" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudNumericField T="decimal" Label="Labour (Rs)" @bind-Value="f.LabourCost" Min="0" Variant="Variant.Outlined" /></MudItem>
+                </MudGrid>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Parts</MudText>
+                @foreach (var line in f.Items)
+                {
+                    <MudGrid Spacing="1" Class="mb-1">
+                        <MudItem xs="12" sm="5"><MudTextField T="string" Label="Part" @bind-Value="line.PartName" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="4" sm="2"><MudTextField T="string" Label="Brand" @bind-Value="line.Brand" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="3" sm="2"><MudNumericField T="decimal" Label="Qty" @bind-Value="line.Quantity" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="4" sm="2"><MudNumericField T="decimal" Label="Unit (Rs)" @bind-Value="line.UnitCost" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="1" Class="d-flex align-center"><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => f.Items.Remove(line)" aria-label="Remove line" /></MudItem>
+                    </MudGrid>
+                }
+                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => f.Items.Add(new LineForm())">Add part</MudButton>
+
+                <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3" Wrap="Wrap.Wrap">
+                    <MudText>
+                        Total <b>@Fmt.Pkr(f.Total)</b>
+                        @if (r.Draft.InvoiceTotal is { } invoiceTotal)
+                        {
+                            <MudText Typo="Typo.caption" Color="@(Math.Abs(invoiceTotal - f.Total) > 1 ? Color.Warning : Color.Secondary)" HtmlTag="span"> · invoice says @Fmt.Pkr(invoiceTotal)</MudText>
+                        }
+                    </MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" OnClick="ConfirmAsync" Disabled="_saving">
+                        @(_saving ? "Saving…" : "Save as service record")
+                    </MudButton>
+                </MudStack>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(r.TextPreview))
+            {
+                <MudExpansionPanels Elevation="0" Class="mt-3">
+                    <MudExpansionPanel Text="Text read from the invoice">
+                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;font-family:monospace">@r.TextPreview</MudText>
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
+            }
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    [Parameter] public Guid? StartVehicleId { get; set; }
+
+    private List<VehicleResponse> _vehicles = [];
+    private Guid? _vehicleId;
+    private bool _uploading;
+    private bool _saving;
+    private string? _fileName;
+    private JobResponse? _job;
+    private InvoiceResultResponse? _result;
+    private DraftForm? _form;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vehicleId = StartVehicleId;
+        Live.JobChanged += OnJob;
+        try
+        {
+            _vehicles = (await VehiclesApi.ListAsync()).ToList();
+            _vehicleId ??= _vehicles.FirstOrDefault(v => v.Status != VehicleStatus.Sold)?.Id;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Warning);
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        if (_vehicleId is not { } vehicleId)
+        {
+            return;
+        }
+
+        _uploading = true;
+        _result = null;
+        _form = null;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var queued = await AiApi.UploadInvoiceAsync(vehicleId, new FileUpload(e.File.Name, e.File.ContentType, stream));
+            _fileName = e.File.Name;
+            _job = queued.Job;
+            await RefreshAsync(); // in case it already finished before the live event arrived
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("The file must be smaller than 10 MB.", Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    private void OnJob(JobEvent e)
+    {
+        if (_job is null || e.JobId != _job.Id)
+        {
+            return;
+        }
+
+        _job = _job with { Status = e.Status, Attempts = e.Attempts, Error = e.Error };
+        _ = InvokeAsync(async () =>
+        {
+            if (e.Status == JobStatus.Completed)
+            {
+                await RefreshAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_job is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var status = await AiApi.GetInvoiceAsync(_job.Id);
+            _job = status.Job;
+            if (status.Result is { } r && _result is null)
+            {
+                _result = r;
+                _form = DraftForm.From(r.Draft);
+            }
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Warning);
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (_job is null || _result is null || _form is not { } f)
+        {
+            return;
+        }
+
+        if (f.Date is null || f.OdometerKm is null)
+        {
+            Snackbar.Add("Enter the date and the odometer reading first.", Severity.Warning);
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var request = new ConfirmInvoiceRequest(
+                DateOnly.FromDateTime(f.Date.Value), f.OdometerKm.Value, f.Type, f.Category, f.Title, f.Workshop, null, f.LabourCost,
+                f.Items.Where(i => !string.IsNullOrWhiteSpace(i.PartName))
+                    .Select(i => new ServiceItemRequest(i.PartName!.Trim(), i.Brand, i.Quantity <= 0 ? 1 : i.Quantity, i.UnitCost)).ToList());
+            var saved = await AiApi.ConfirmInvoiceAsync(_job.Id, request);
+            _result = _result with { ConfirmedServiceId = saved.Service.Id, ConfirmedAt = DateTimeOffset.Now };
+            Snackbar.Add($"Saved: {saved.Service.Title} ({Fmt.Pkr(saved.Service.TotalCost)}), with the invoice attached.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static Color StatusColor(JobStatus status) => status switch
+    {
+        JobStatus.Queued => Color.Default,
+        JobStatus.Processing => Color.Info,
+        JobStatus.Completed => Color.Success,
+        _ => Color.Error,
+    };
+
+    public void Dispose() => Live.JobChanged -= OnJob;
+
+    private sealed class LineForm
+    {
+        public string? PartName { get; set; }
+
+        public string? Brand { get; set; }
+
+        public decimal Quantity { get; set; } = 1;
+
+        public decimal UnitCost { get; set; }
+    }
+
+    private sealed class DraftForm
+    {
+        public string Title { get; set; } = string.Empty;
+
+        public DateTime? Date { get; set; }
+
+        public int? OdometerKm { get; set; }
+
+        public ServiceType Type { get; set; }
+
+        public ServiceCategory Category { get; set; }
+
+        public string? Workshop { get; set; }
+
+        public decimal LabourCost { get; set; }
+
+        public List<LineForm> Items { get; set; } = [];
+
+        public decimal Total => LabourCost + Items.Sum(i => Math.Round(i.Quantity * i.UnitCost, 2));
+
+        public static DraftForm From(InvoiceDraftResponse d) => new()
+        {
+            Title = d.Title,
+            Date = Fmt.ToDateTime(d.Date) ?? DateTime.Today,
+            OdometerKm = d.OdometerKm,
+            Type = d.Type,
+            Category = d.Category,
+            Workshop = d.Workshop,
+            LabourCost = d.LabourCost,
+            Items = d.Items.Select(i => new LineForm { PartName = i.PartName, Brand = i.Brand, Quantity = i.Quantity, UnitCost = i.UnitCost }).ToList(),
+        };
+    }
+}

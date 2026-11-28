@@ -6,5 +6,8 @@
     <MudNavLink Href="passports" Icon="@Icons.Material.Outlined.QrCode2">Passports</MudNavLink>
     <MudNavLink Href="ai" Icon="@Icons.Material.Outlined.AutoAwesome">AI Assistant</MudNavLink>
     <MudDivider Class="my-2" />
+    <AuthorizeView Roles="Admin">
+        <MudNavLink Href="admin/knowledge" Icon="@Icons.Material.Outlined.LibraryBooks">AI knowledge</MudNavLink>
+    </AuthorizeView>
     <MudNavLink Href="settings" Icon="@Icons.Material.Outlined.Settings">Settings</MudNavLink>
 </MudNavMenu>

@@ -1,6 +1,77 @@
 @page "/ai"
+@inject AiApiClient AiApi
+@inject ISnackbar Snackbar
 
 <PageTitle>AI Assistant · Piston</PageTitle>
 
-<PagePlaceholder Title="AI Assistant" Icon="@Icons.Material.Outlined.AutoAwesome" Phase="Phase 6"
-                 Description="Ask questions about your cars, get maintenance plans, insights and invoice drafts, always with sources." />
+<MudStack Spacing="3">
+    <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <div>
+            <MudText Typo="Typo.h4" HtmlTag="h1">AI Assistant</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Answers from your own records and Piston's guides, always with sources. Numbers are calculated by Piston, not the AI.</MudText>
+        </div>
+        @if (_status is { } s)
+        {
+            <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                <MudTooltip Text="@(s.ChatEnabled ? "Groq model reachable through Semantic Kernel" : "No AI key, or AI switched off: you still get the matching records")">
+                    <MudChip T="string" Size="Size.Small" Color="@(s.ChatEnabled ? Color.Success : Color.Default)" Icon="@Icons.Material.Outlined.AutoAwesome">
+                        AI @(s.ChatEnabled ? "on" : "off")
+                    </MudChip>
+                </MudTooltip>
+                <MudTooltip Text="@(s.EmbeddingsAvailable ? "Meaning-based search (local MiniLM embeddings + pgvector)" : "Embedding model not installed: keyword search")">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Search">Search: @s.SearchMode</MudChip>
+                </MudTooltip>
+                <MudTooltip Text="Index every existing record again (for history entered before the AI existed)">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Refresh" Size="Size.Small" OnClick="ReindexAsync" Disabled="_reindexing" aria-label="Re-index my records" />
+                </MudTooltip>
+            </MudStack>
+        }
+    </MudStack>
+
+    <MudTabs Outlined Rounded ApplyEffectsToContainer TabPanelsClass="pt-4">
+        <MudTabPanel Text="Chat" Icon="@Icons.Material.Outlined.Forum">
+            <ChatPanel StartVehicleId="VehicleId" />
+        </MudTabPanel>
+        <MudTabPanel Text="Invoice reader" Icon="@Icons.Material.Outlined.ReceiptLong">
+            <InvoiceReader StartVehicleId="VehicleId" />
+        </MudTabPanel>
+    </MudTabs>
+</MudStack>
+
+@code {
+    /// <summary>Optional ?vehicle= from a car's page, to start the chat on that car.</summary>
+    [SupplyParameterFromQuery(Name = "vehicle")] public Guid? VehicleId { get; set; }
+
+    private AiStatusResponse? _status;
+    private bool _reindexing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _status = await AiApi.GetStatusAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // Offline: the chips are simply not shown.
+        }
+    }
+
+    private async Task ReindexAsync()
+    {
+        _reindexing = true;
+        try
+        {
+            var r = await AiApi.ReindexAsync();
+            Snackbar.Add($"{r.JobsQueued} records queued for indexing.", Severity.Info);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _reindexing = false;
+        }
+    }
+}

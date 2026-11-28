@@ -99,6 +99,28 @@ public static partial class Fmt
         _ => ex.Message,
     };
 
+    /// <summary>
+    /// AI text with the little Markdown models like to use: **bold** becomes bold, "# " headings and "* " bullets
+    /// become plain lines. Everything is HTML-encoded first, so model output can never inject markup.
+    /// </summary>
+    public static Microsoft.AspNetCore.Components.MarkupString Rich(string text)
+    {
+        var safe = System.Net.WebUtility.HtmlEncode(text);
+        safe = Bold().Replace(safe, "<strong>$1</strong>");
+        safe = Heading().Replace(safe, string.Empty);
+        safe = Bullet().Replace(safe, "• ");
+        return new Microsoft.AspNetCore.Components.MarkupString(safe);
+    }
+
+    [GeneratedRegex(@"\*\*(.+?)\*\*")]
+    private static partial Regex Bold();
+
+    [GeneratedRegex(@"(?m)^#{1,6}\s+")]
+    private static partial Regex Heading();
+
+    [GeneratedRegex(@"(?m)^\s*[\*\-]\s+")]
+    private static partial Regex Bullet();
+
     [GeneratedRegex("(?<=[a-z])([A-Z])")]
     private static partial Regex CamelBreak();
 }

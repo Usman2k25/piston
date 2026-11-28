@@ -1,0 +1,149 @@
+@page "/admin/knowledge"
+@attribute [Authorize(Roles = "Admin")]
+@implements IDisposable
+@inject AdminApiClient AdminApi
+@inject NotificationService Live
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Knowledge · Admin · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <div>
+        <MudText Typo="Typo.h4" HtmlTag="h1">AI knowledge</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Guides every owner's and buyer's assistant may quote (maintenance basics, inspection checklist, transfer papers).
+            Uploads are split into chunks and embedded in the background.
+        </MudText>
+    </div>
+
+    <MudPaper Outlined Class="pa-4">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="5"><MudTextField T="string" Label="Title" @bind-Value="_title" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="2"><MudTextField T="string" Label="Make (optional)" @bind-Value="_make" Variant="Variant.Outlined" HelperText="Only for this make" /></MudItem>
+            <MudItem xs="6" sm="2"><MudTextField T="string" Label="Model (optional)" @bind-Value="_model" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="3" Class="d-flex align-center">
+                <MudButton HtmlTag="label" for="knowledge-input" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile" Disabled="_busy">
+                    @(_busy ? "Uploading…" : "Choose file")
+                </MudButton>
+                <InputFile id="knowledge-input" OnChange="UploadAsync" accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown" hidden />
+            </MudItem>
+        </MudGrid>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">PDF, Markdown or text, up to 5 MB. The title defaults to the file name.</MudText>
+    </MudPaper>
+
+    @if (_docs is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_docs.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No guides yet. Upload the three files from docs/knowledge in the repository.</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined Style="overflow-x:auto">
+            <MudSimpleTable Dense Hover Elevation="0">
+                <thead><tr><th>Title</th><th>For</th><th>Type</th><th>Chunks</th><th>Added</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var d in _docs)
+                    {
+                        <tr>
+                            <td>@d.Title</td>
+                            <td>@(d.Make is null ? "All cars" : $"{d.Make} {d.Model}")</td>
+                            <td>@Fmt.Words(d.SourceType)</td>
+                            <td>@(d.Chunks == 0 ? "indexing…" : d.Chunks.ToString())</td>
+                            <td>@Fmt.Date(d.CreatedAt)</td>
+                            <td><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(d)" aria-label="Delete guide" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    private List<KnowledgeDocumentResponse>? _docs;
+    private string? _title;
+    private string? _make;
+    private string? _model;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.JobChanged += OnJob;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _docs = (await AdminApi.ListKnowledgeAsync()).ToList();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _docs ??= [];
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    private void OnJob(JobEvent e)
+    {
+        if (e is { Type: JobType.IndexKnowledgeDoc, Status: JobStatus.Completed or JobStatus.Failed })
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            var title = string.IsNullOrWhiteSpace(_title) ? Path.GetFileNameWithoutExtension(e.File.Name) : _title.Trim();
+            var queued = await AdminApi.UploadKnowledgeAsync(new FileUpload(e.File.Name, e.File.ContentType, stream), title, _make, _model);
+            _docs?.Insert(0, queued.Document);
+            _title = _make = _model = null;
+            Snackbar.Add($"\"{queued.Document.Title}\" uploaded; indexing in the background.", Severity.Success);
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("The file must be smaller than 5 MB.", Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(KnowledgeDocumentResponse d)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete this guide?", $"\"{d.Title}\" will no longer be used by the assistant.", yesText: "Delete", cancelText: "Cancel") != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await AdminApi.DeleteKnowledgeAsync(d.Id);
+            _docs?.Remove(d);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+
+    public void Dispose() => Live.JobChanged -= OnJob;
+}
