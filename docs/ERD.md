@@ -202,6 +202,7 @@ erDiagram
         string Make
         string Model
         string SourceType "Manual|Guide|Invoice|Record"
+        uuid SourceId "record or invoice it was made from, nullable"
     }
     KnowledgeChunks {
         uuid Id PK

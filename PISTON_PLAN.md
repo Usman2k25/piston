@@ -387,6 +387,17 @@ launch profiles set it to the Web app (`http://localhost:5090`). When the API se
 Render) leave it empty: the API then uses its own public address. To open a QR code on a phone, the
 link must be reachable from the phone, i.e. the deployed URL (Phase 7).
 
+**AI (Phase 6).** With `Groq:ApiKey` set, the assistant uses Groq through Semantic Kernel; without it (or with
+`Ai:Enabled=false`) every AI screen still works and shows the facts and matching records instead. For meaning-based
+search, download the local embedding model once (about 90 MB, git-ignored; the Docker build fetches it itself):
+```
+powershell -ExecutionPolicy Bypass -File scripts/download-model.ps1
+```
+Without the model, search falls back to PostgreSQL full-text search (the AI page shows "Search: keyword"). Records
+entered before the model was installed are re-indexed with the refresh button on the AI page. Global guides: sign in
+as the admin, open **AI knowledge** and upload the three files in `docs/knowledge/`. AI calls are limited to 20 per
+user per minute (`RateLimits:AiPerUserPerMinute`) and 10 per IP for the public passport assistant.
+
 **Database migrations** (`dotnet-ef` is a local tool: run `dotnet tool restore` once):
 ```
 dotnet ef migrations add <Name> --project src/Piston.Infrastructure --startup-project src/Piston.Api --output-dir Persistence/Migrations
