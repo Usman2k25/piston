@@ -314,11 +314,11 @@ Docker Desktop won't install on this Windows 10 build, so Docker is done last, o
 |---|---|---|
 | 1 | REST APIs + typed HttpClient | `Piston.Api/Controllers`, `Piston.Client/*ApiClient.cs` |
 | 2 | EF Core + migrations behind repositories | `Piston.Infrastructure/Persistence`, `Repositories` |
-| 3 | Local SQLite | `Piston.Mobile/Data/LocalStore.cs`, `SyncService.cs` |
+| 3 | Local SQLite | `Piston.Mobile/Data/LocalStore.cs`, `Piston.Client/Offline/SyncService.cs` |
 | 4 | Cache (expiry + invalidation) | `Infrastructure/Caching/CachedCostSummaryService.cs` |
 | 5 | Queue | `Infrastructure/Jobs/ChannelJobQueue.cs`, `Api/Workers/JobWorker.cs` |
 | 6 | Auth (signup, login, roles, JWT) | `Infrastructure/Identity`, `Api/Auth` |
-| 7 | SignalR | `Api/Hubs/NotificationsHub.cs`, `Client/NotificationService.cs` |
+| 7 | SignalR | `Api/Hubs/NotificationsHub.cs`, `Client/Realtime/NotificationService.cs` |
 | 8 | Semantic Kernel + RAG | `Infrastructure/Ai`, `Application/Ai` |
 | 9 | Docker | `Piston.Api/Dockerfile` (built on Render + run on the Mac, Phase 8) |
 | 10 | xUnit + API tests | `tests/` |
