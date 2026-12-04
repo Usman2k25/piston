@@ -132,12 +132,18 @@ public class ChatAndKnowledgeTests
     [InlineData("No sources.", new int[0])]
     [InlineData("On 12 Mar 2026 【S2】.", new[] { 2 })]
     [InlineData("See [S4†L1-L3].", new[] { 4 })]
+    [InlineData("Changed at 99,300 km [​S1].", new[] { 1 })] // zero-width space seen from gpt-oss-120b on Groq
+    [InlineData("See [S2,​ S5‌].", new[] { 2, 5 })]
     public void Cited_sources_are_read_from_the_answer(string answer, int[] expected) =>
         Assert.Equal(expected, AiPrompts.CitedNumbers(answer, "S"));
 
     [Fact]
     public void Other_citation_styles_are_shown_as_plain_tags() =>
         Assert.Equal("Done [S1, S2]. See [G1].", AiPrompts.NormaliseCitations("Done 【S1，S2】. See [G1†L4]."));
+
+    [Fact]
+    public void Zero_width_spaces_are_removed_from_citations() =>
+        Assert.Equal("At 99,300 km [S1].", AiPrompts.NormaliseCitations("At 99,300 km [​S1]."));
 
     [Fact]
     public async Task A_full_width_citation_from_the_model_still_shows_its_source()

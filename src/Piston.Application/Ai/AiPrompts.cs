@@ -117,7 +117,7 @@ public static partial class AiPrompts
     public static IReadOnlySet<int> CitedNumbers(string answer, string prefix)
     {
         var cited = new SortedSet<int>();
-        foreach (Match m in Citation().Matches(answer))
+        foreach (Match m in Citation().Matches(ZeroWidth().Replace(answer, string.Empty)))
         {
             foreach (var part in m.Groups[1].Value.Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
@@ -151,11 +151,16 @@ public static partial class AiPrompts
     }
 
     /// <summary>
-    /// Some models write citations as 【S1】 or [S1†L2]: turn them into the plain [S1] the UI and parser expect.
+    /// Some models write citations as 【S1】 or [S1†L2], or put invisible zero-width spaces inside the brackets
+    /// ("[​S1]"): turn them into the plain [S1] the UI and parser expect.
     /// </summary>
     public static string NormaliseCitations(string answer) =>
-        Citation().Replace(answer, m => "[" + string.Join(", ", m.Groups[1].Value.Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) + "]");
+        Citation().Replace(ZeroWidth().Replace(answer, string.Empty), m => "[" + string.Join(", ", m.Groups[1].Value.Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) + "]");
 
     [GeneratedRegex(@"[\[【]\s*([A-Za-z]\d+(?:\s*[,，]\s*[A-Za-z]\d+)*)(?:†[^\]】]*)?\s*[\]】]")]
     private static partial Regex Citation();
+
+    /// <summary>Zero-width space, non-joiner, joiner, word joiner and BOM: invisible, so safe to drop.</summary>
+    [GeneratedRegex("[​-‍⁠﻿]")]
+    private static partial Regex ZeroWidth();
 }
