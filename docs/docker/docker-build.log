@@ -1,0 +1,152 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.31kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/aspnet:10.0
+#2 DONE 0.6s
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 225B done
+#4 DONE 0.0s
+
+#5 [build  1/18] FROM 
+mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff
+#5 DONE 0.0s
+
+#6 [runtime 1/3] FROM 
+mcr.microsoft.com/dotnet/aspnet:10.0@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5
+#6 DONE 0.0s
+
+#7 [runtime 2/3] WORKDIR /app
+#7 CACHED
+
+#8 [build  2/18] WORKDIR /src
+#8 CACHED
+
+#9 [internal] load build context
+#9 transferring context: 23.03kB 0.0s done
+#9 DONE 0.1s
+
+#10 [build  3/18] COPY global.json Directory.Build.props ./
+#10 DONE 0.1s
+
+#11 [build  4/18] COPY src/Piston.Domain/Piston.Domain.csproj src/Piston.Domain/
+#11 DONE 0.2s
+
+#12 [build  5/18] COPY src/Piston.Application/Piston.Application.csproj src/Piston.Application/
+#12 DONE 0.2s
+
+#13 [build  6/18] COPY src/Piston.Infrastructure/Piston.Infrastructure.csproj src/Piston.Infrastructure/
+#13 DONE 0.2s
+
+#14 [build  7/18] COPY src/Piston.Contracts/Piston.Contracts.csproj src/Piston.Contracts/
+#14 DONE 0.2s
+
+#15 [build  8/18] COPY src/Piston.Api/Piston.Api.csproj src/Piston.Api/
+#15 DONE 0.2s
+
+#16 [build  9/18] COPY src/Piston.Client/Piston.Client.csproj src/Piston.Client/
+#16 DONE 0.2s
+
+#17 [build 10/18] COPY src/Piston.SharedUI/Piston.SharedUI.csproj src/Piston.SharedUI/
+#17 DONE 0.2s
+
+#18 [build 11/18] COPY src/Piston.Web/Piston.Web.csproj src/Piston.Web/
+#18 DONE 0.2s
+
+#19 [build 12/18] RUN dotnet restore src/Piston.Api/Piston.Api.csproj  && dotnet restore 
+src/Piston.Web/Piston.Web.csproj
+#19 1.103   Determining projects to restore...
+#19 1.726   Restored /src/src/Piston.Contracts/Piston.Contracts.csproj (in 72 ms).
+#19 1.726   Restored /src/src/Piston.Domain/Piston.Domain.csproj (in 72 ms).
+#19 13.82   Restored /src/src/Piston.Application/Piston.Application.csproj (in 12.18 sec).
+#19 43.82   Restored /src/src/Piston.Infrastructure/Piston.Infrastructure.csproj (in 42.19 sec).
+#19 51.97   Restored /src/src/Piston.Api/Piston.Api.csproj (in 50.34 sec).
+#19 53.77   Determining projects to restore...
+#19 62.29   Restored /src/src/Piston.SharedUI/Piston.SharedUI.csproj (in 8.24 sec).
+#19 62.29   Restored /src/src/Piston.Client/Piston.Client.csproj (in 8.24 sec).
+#19 66.77   Restored /src/src/Piston.Web/Piston.Web.csproj (in 12.72 sec).
+#19 66.77   1 of 4 projects are up-to-date for restore.
+#19 DONE 90.3s
+
+#20 [build 13/18] COPY src/ src/
+#20 DONE 1.7s
+
+#21 [build 14/18] RUN dotnet publish src/Piston.Web/Piston.Web.csproj -c Release -o /out/web --no-restore
+#21 3.745   Piston.Contracts -> /src/src/Piston.Contracts/bin/Release/net10.0/Piston.Contracts.dll
+#21 4.092   Piston.Client -> /src/src/Piston.Client/bin/Release/net10.0/Piston.Client.dll
+#21 7.040   Piston.SharedUI -> /src/src/Piston.SharedUI/bin/Release/net10.0/Piston.SharedUI.dll
+#21 8.338   Piston.Web -> /src/src/Piston.Web/bin/Release/net10.0/Piston.Web.dll
+#21 8.338   Piston.Web (Blazor output) -> /src/src/Piston.Web/bin/Release/net10.0/wwwroot
+#21 8.442   Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: 
+https://aka.ms/dotnet-illink
+#21 8.443   Optimizing assemblies for size. This process might take a while.
+#21 24.52   Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using 
+`wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+#21 24.52   Piston.Web -> /out/web/
+#21 DONE 25.8s
+
+#22 [build 15/18] RUN dotnet publish src/Piston.Api/Piston.Api.csproj -c Release -o /out/api --no-restore 
+/p:UseAppHost=false
+#22 2.043   Piston.Contracts -> /src/src/Piston.Contracts/bin/Release/net10.0/Piston.Contracts.dll
+#22 3.045   Piston.Domain -> /src/src/Piston.Domain/bin/Release/net10.0/Piston.Domain.dll
+#22 3.717   Piston.Application -> /src/src/Piston.Application/bin/Release/net10.0/Piston.Application.dll
+#22 4.725   Piston.Infrastructure -> /src/src/Piston.Infrastructure/bin/Release/net10.0/Piston.Infrastructure.dll
+#22 5.528   Piston.Api -> /src/src/Piston.Api/bin/Release/net10.0/Piston.Api.dll
+#22 5.711   Piston.Api -> /out/api/
+#22 DONE 12.1s
+
+#23 [build 16/18] RUN mkdir -p /out/api/wwwroot && cp -r /out/web/wwwroot/. /out/api/wwwroot/
+#23 DONE 0.6s
+
+#24 [build 17/18] COPY scripts/download-model.sh /tmp/download-model.sh
+#24 DONE 0.2s
+
+#25 [build 18/18] RUN sh /tmp/download-model.sh /out/api/models/all-MiniLM-L6-v2 || echo "Embedding model not 
+downloaded; keyword search will be used."
+#25 0.384   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+#25 0.384                                  Dload  Upload   Total   Spent    Left  Speed
+#25 0.384 
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100  1010  100  1010    0     0   1593      0 --:--:-- --:--:-- --:--:--  1593
+100  1010  100  1010    0     0   1593      0 --:--:-- --:--:-- --:--:--  1593
+#25 1.836 
+  0 86.2M    0  100k    0     0  70711      0  0:21:18  0:00:01  0:21:17 70711
+  6 86.2M    6 5714k    0     0  2292k      0  0:00:38  0:00:02  0:00:36 5398k
+ 14 86.2M   14 12.3M    0     0  3605k      0  0:00:24  0:00:03  0:00:21 6103k
+ 25 86.2M   25 21.7M    0     0  4991k      0  0:00:17  0:00:04  0:00:13 7372k
+ 36 86.2M   36 31.2M    0     0  5767k      0  0:00:15  0:00:05  0:00:10 7789k
+ 42 86.2M   42 36.8M    0     0  5849k      0  0:00:15  0:00:06  0:00:09 7528k
+ 56 86.2M   56 48.9M    0     0  6724k      0  0:00:13  0:00:07  0:00:06 8949k
+ 64 86.2M   64 56.0M    0     0  6743k      0  0:00:13  0:00:08  0:00:05 8946k
+ 76 86.2M   76 65.7M    0     0  7071k      0  0:00:12  0:00:09  0:00:03 8901k
+ 87 86.2M   87 75.7M    0     0  7406k      0  0:00:11  0:00:10  0:00:01 9251k
+ 96 86.2M   96 83.1M    0     0  7167k      0  0:00:12  0:00:11  0:00:01 8735k
+100 86.2M  100 86.2M    0     0  7141k      0  0:00:12  0:00:12 --:--:-- 7776k
+#25 12.75   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+#25 12.75                                  Dload  Upload   Total   Spent    Left  Speed
+#25 12.75 
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100   276  100   276    0     0    369      0 --:--:-- --:--:-- --:--:--   368
+#25 13.84 
+ 35  226k   35 81830    0     0  75301      0  0:00:03  0:00:01  0:00:02 75301
+100  226k  100  226k    0     0   176k      0  0:00:01  0:00:01 --:--:--  765k
+#25 14.03 Model ready in /out/api/models/all-MiniLM-L6-v2
+#25 DONE 14.8s
+
+#26 [runtime 3/3] COPY --from=build /out/api .
+#26 DONE 19.3s
+
+#27 exporting to image
+#27 exporting layers
+#27 exporting layers 2.2s done
+#27 writing image sha256:70cbaf6b81a38544e67841602cd6ba4bbe2a1aa10b63fc398790d32265ae957b done
+#27 naming to docker.io/library/piston-api
+#27 naming to docker.io/library/piston-api 0.2s done
+#27 DONE 2.8s

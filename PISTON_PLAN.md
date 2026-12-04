@@ -298,7 +298,10 @@ edit/delete with re-flagging, admin users + reference data, the Settings page. 2
 - `docs/VIVA.md`: 2-minute pitch, architecture walk-through script, where each of the 10 mandatory features lives (file paths), SOLID evidence, Q&A list, backup plan (local API on Windows + Docker + screenshots).
 - Done when: everything except Docker is ticked, pushed.
 
-### Phase 8 — Docker on Windows (the very end)
+### Phase 8 — Docker on Windows (the very end) — done 4 Dec 2026 (`docs/explain/phase-8.md`)
+The container ran on this PC: Swagger, PWA, database, AI model and both PDFs checked. Two fixes were needed: public DNS
+in Docker's `daemon.json`, and host port 8088 because Steam already listens on 8080.
+
 The current Docker Desktop needs Windows 10 22H2 (build 19045); this PC is 21H2 (19044). Docker Desktop **4.34.3**
 is the last release whose installer accepts 19044, so it is used with the WSL 2 backend.
 1. Turn on WSL 2 (`wsl --install --no-distribution`), install Docker Desktop 4.34.3, restart Windows.
@@ -306,12 +309,11 @@ is the last release whose installer accepts 19044, so it is used with the WSL 2 
    variables: `ConnectionStrings__Default`, `Supabase__Url`, `Supabase__ServiceKey`, `Groq__ApiKey`, `Jwt__Key`.
 3. Build and run:
    `docker build -t piston-api -f src/Piston.Api/Dockerfile .`
-   `docker run --env-file .env -p 8080:8080 piston-api`
-   Open `http://localhost:8080/swagger` and `http://localhost:8080` (PWA).
+   `docker run --env-file .env -p 8088:8080 piston-api`
+   Open `http://localhost:8088/swagger` and `http://localhost:8088` (PWA).
 4. Fix anything that fails (QuestPDF fonts in the Linux image, the ONNX model download).
 5. Output of `docker build`, `docker ps` and screenshots of the running app go into `docs/` for the viva.
 - Done when: the container serves Swagger + PWA + a PDF, checklist in section 7 fully ticked, pushed, tagged `v1.0`.
-  If Docker cannot run on this PC, the Dockerfile stays as written and Phase 8 is recorded as "not run".
 
 ## 7. Mandatory feature checklist (where each lives)
 
@@ -411,4 +413,4 @@ On start-up the API seeds roles, the admin login and reference data (and the dem
 `Seed:DemoData=true` + `Seed:DemoPassword`; see README). Set `Database__ApplyMigrationsOnStartup=true`
 (e.g. in the Docker `.env`) to also apply migrations on start-up.
 
-Docker (Phase 8) commands are added in that phase.
+**Docker (Phase 8)**: see README "Docker" and `docs/explain/phase-8.md` (host port 8088).

@@ -121,4 +121,4 @@ Before the viva:
 | Groq | Turn the AI off (`Ai:Enabled=false`) and show the fallback: facts and matching records still appear |
 | Supabase | Show `docs/test-results.md`, Swagger, and screenshots in `docs/` |
 | Phone app | Show the same screens in the Windows app (`publish/windows/Piston.Mobile.exe`) or the PWA |
-| Docker | `docs/explain/phase-8.md` has the build and run output |
+| Docker | Start Docker Desktop, `docker run -d --name piston --env-file .env -p 8088:8080 piston-api`; evidence in `docs/docker/` |

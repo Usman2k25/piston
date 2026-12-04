@@ -1,7 +1,7 @@
 # Piston API + Web PWA in one image.
 # Build from the repository root:
 #   docker build -t piston-api -f src/Piston.Api/Dockerfile .
-#   docker run --env-file .env -p 8080:8080 piston-api
+#   docker run --env-file .env -p 8088:8080 piston-api   (host port 8088: on the dev PC Steam already uses 8080)
 # Secrets are never baked in: pass them as environment variables (ConnectionStrings__Default, Supabase__ServiceKey, ...).
 
 # ---------- build ----------

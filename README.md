@@ -120,7 +120,19 @@ Afterwards empty `src/Piston.Api/wwwroot` again, keeping `.gitkeep`.
 
 ## Docker
 
-See `docs/explain/phase-8.md`.
+Works on this PC with Docker Desktop 4.34.3 (the last release for Windows 10 21H2). Put the secrets in a
+git-ignored `.env` (`Jwt__Key=...`, `ConnectionStrings__Default=...`, ...), then:
+
+```powershell
+docker build -t piston-api -f src/Piston.Api/Dockerfile .
+```
+
+```powershell
+docker run -d --name piston --env-file .env -p 8088:8080 piston-api
+```
+
+Open http://localhost:8088 (PWA) and http://localhost:8088/swagger. Port 8088, because Steam uses 8080 on this PC.
+Details, evidence and the DNS fix: `docs/explain/phase-8.md`.
 
 ## Docs
 
