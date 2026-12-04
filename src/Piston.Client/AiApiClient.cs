@@ -1,4 +1,5 @@
 using Piston.Contracts.Ai;
+using Piston.Contracts.Admin;
 
 namespace Piston.Client;
 
@@ -61,4 +62,24 @@ public sealed class AdminApiClient(HttpClient http) : PistonApiClient(http)
             new Dictionary<string, string?> { ["title"] = title, ["make"] = make, ["model"] = model }, ct);
 
     public Task DeleteKnowledgeAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"api/admin/knowledge/{id}", ct);
+
+    public Task<IReadOnlyList<UserSummaryResponse>> ListUsersAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<UserSummaryResponse>>("api/admin/users", ct);
+
+    public Task AddMakeAsync(SaveMakeRequest request, CancellationToken ct = default) => PostAsync("api/admin/makes", request, ct);
+
+    public Task UpdateMakeAsync(Guid id, SaveMakeRequest request, CancellationToken ct = default) => PutAsync($"api/admin/makes/{id}", request, ct);
+
+    public Task DeleteMakeAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"api/admin/makes/{id}", ct);
+
+    public Task<IReadOnlyList<ServiceIntervalResponse>> ListIntervalsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ServiceIntervalResponse>>("api/admin/service-intervals", ct);
+
+    public Task<ServiceIntervalResponse> AddIntervalAsync(SaveServiceIntervalRequest request, CancellationToken ct = default) =>
+        PostAsync<SaveServiceIntervalRequest, ServiceIntervalResponse>("api/admin/service-intervals", request, ct);
+
+    public Task<ServiceIntervalResponse> UpdateIntervalAsync(Guid id, SaveServiceIntervalRequest request, CancellationToken ct = default) =>
+        PutAsync<SaveServiceIntervalRequest, ServiceIntervalResponse>($"api/admin/service-intervals/{id}", request, ct);
+
+    public Task DeleteIntervalAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"api/admin/service-intervals/{id}", ct);
 }

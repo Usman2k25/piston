@@ -28,6 +28,29 @@ public sealed class VehicleMake : Entity
         _models.Add(model);
         return model;
     }
+
+    public void Rename(string name, DateTimeOffset now)
+    {
+        Name = Guard.Required(name, "Make", 60);
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Makes the model list match <paramref name="names"/> (case-insensitive): models still listed are kept,
+    /// missing ones removed, new ones added. Cars keep their model as text, so none of them changes.
+    /// </summary>
+    public void SetModels(IEnumerable<string> names, DateTimeOffset now)
+    {
+        var wanted = names.Select(n => n.Trim()).Where(n => n.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _models.RemoveAll(m => !wanted.Contains(m.Name, StringComparer.OrdinalIgnoreCase));
+        foreach (var name in wanted.Where(n => !_models.Exists(m => string.Equals(m.Name, n, StringComparison.OrdinalIgnoreCase))))
+        {
+            AddModel(name);
+        }
+
+        Touch(now);
+    }
 }
 
 /// <summary>A model of a make (Suzuki → Alto, Cultus, Swift...).</summary>
@@ -62,15 +85,8 @@ public sealed class ServiceIntervalTemplate : Entity
 
     public ServiceIntervalTemplate(ServiceCategory category, string title, int? intervalKm, int? intervalMonths)
     {
-        if (intervalKm is null && intervalMonths is null)
-        {
-            throw new DomainException("interval_required", "Give an interval in kilometres, months, or both.");
-        }
-
-        Category = category;
-        Title = Guard.Required(title, "Title", 120);
-        IntervalKm = intervalKm;
-        IntervalMonths = intervalMonths;
+        Title = null!; // set by Set() just below
+        Set(category, title, intervalKm, intervalMonths);
     }
 
     public ServiceCategory Category { get; private set; }
@@ -80,4 +96,27 @@ public sealed class ServiceIntervalTemplate : Entity
     public int? IntervalKm { get; private set; }
 
     public int? IntervalMonths { get; private set; }
-}
+
+    public void Update(ServiceCategory category, string title, int? intervalKm, int? intervalMonths, DateTimeOffset now)
+    {
+        Set(category, title, intervalKm, intervalMonths);
+        Touch(now);
+    }
+
+    private void Set(ServiceCategory category, string title, int? intervalKm, int? intervalMonths)
+    {
+        if (intervalKm is null && intervalMonths is null)
+        {
+            throw new DomainException("interval_required", "Give an interval in kilometres, months, or both.");
+        }
+
+        if (intervalKm is <= 0 || intervalMonths is <= 0)
+        {
+            throw new DomainException("invalid_interval", "Intervals must be greater than zero.");
+        }
+
+        Category = category;
+        Title = Guard.Required(title, "Title", 120);
+        IntervalKm = intervalKm;
+        IntervalMonths = intervalMonths;
+    }}

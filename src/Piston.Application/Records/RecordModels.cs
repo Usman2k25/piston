@@ -7,6 +7,11 @@ namespace Piston.Application.Records;
 /// <param name="Date">Day of the reading; null = now.</param>
 public sealed record AddOdometerReadingCommand(Guid VehicleId, int ReadingKm, DateOnly? Date);
 
+/// <param name="Date">New day of the reading; null = keep the current moment.</param>
+public sealed record UpdateOdometerReadingCommand(Guid ReadingId, int ReadingKm, DateOnly? Date);
+
+public sealed record DeleteOdometerReadingCommand(Guid ReadingId);
+
 public sealed record ListOdometerQuery(Guid VehicleId);
 
 public sealed record OdometerReadingDto(Guid Id, int ReadingKm, DateTimeOffset RecordedAt, OdometerSource Source, bool IsFlagged)

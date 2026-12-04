@@ -83,6 +83,9 @@ public interface ILocalStore
     Task SavePendingAsync(PendingOperation operation);
 
     Task DeletePendingAsync(Guid id);
+
+    /// <summary>Forgets every saved screen (not the pending writes, which would lose data).</summary>
+    Task ClearCacheAsync();
 }
 
 public sealed class NoLocalStore : ILocalStore
@@ -99,6 +102,8 @@ public sealed class NoLocalStore : ILocalStore
         throw new InvalidOperationException("This device keeps no offline queue.");
 
     public Task DeletePendingAsync(Guid id) => Task.CompletedTask;
+
+    public Task ClearCacheAsync() => Task.CompletedTask;
 }
 
 /// <summary>Whether the screen is showing saved (offline) data, and from when. The layout shows a banner.</summary>

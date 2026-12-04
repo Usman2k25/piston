@@ -31,6 +31,76 @@ public sealed class AddOdometerReadingHandler(IValidator<AddOdometerReadingComma
     }
 }
 
+/// <summary>
+/// Fixes a typo in a manual reading. Readings made by a fuel fill, service or rental belong to that record,
+/// so they change only when the record does (409 here). The whole history is re-flagged afterwards.
+/// </summary>
+public sealed class UpdateOdometerReadingHandler(
+    IValidator<UpdateOdometerReadingCommand> validator, VehicleRecordWriter writer, IRecordRepository records, IClock clock)
+    : ICommandHandler<UpdateOdometerReadingCommand, Result<OdometerReadingDto>>
+{
+    public async Task<Result<OdometerReadingDto>> HandleAsync(UpdateOdometerReadingCommand c, CancellationToken cancellationToken = default)
+    {
+        if (await validator.ValidateToErrorAsync(c, cancellationToken) is { } error)
+        {
+            return error;
+        }
+
+        var reading = await records.GetOdometerAsync(c.ReadingId, cancellationToken);
+        var vehicle = reading is null ? null : await writer.LoadEditableAsync(reading.VehicleId, cancellationToken);
+        if (reading is null || vehicle is null)
+        {
+            return Error.NotFound("Odometer reading");
+        }
+
+        if (reading.Source != OdometerSource.Manual)
+        {
+            return OdometerRules.LinkedReading;
+        }
+
+        var history = await records.ListOdometerForUpdateAsync(vehicle.Id, cancellationToken);
+        var at = c.Date is { } day && day != RecordTime.ToPakistanDate(reading.RecordedAt)
+            ? RecordTime.ToTimestamp(day, clock)
+            : reading.RecordedAt;
+        reading.Correct(Kilometres.Of(c.ReadingKm), at, clock.UtcNow);
+        writer.Reflag(vehicle, history);
+        await writer.SaveAsync(vehicle, nameof(OdometerReading), reading.Id, "Updated", cancellationToken);
+        return OdometerReadingDto.From(reading);
+    }
+}
+
+/// <summary>Deletes a manual reading (e.g. entered twice), then re-flags the rest and re-computes the car's odometer.</summary>
+public sealed class DeleteOdometerReadingHandler(VehicleRecordWriter writer, IRecordRepository records)
+    : ICommandHandler<DeleteOdometerReadingCommand, Result>
+{
+    public async Task<Result> HandleAsync(DeleteOdometerReadingCommand c, CancellationToken cancellationToken = default)
+    {
+        var reading = await records.GetOdometerAsync(c.ReadingId, cancellationToken);
+        var vehicle = reading is null ? null : await writer.LoadEditableAsync(reading.VehicleId, cancellationToken);
+        if (reading is null || vehicle is null)
+        {
+            return Result.Failure(Error.NotFound("Odometer reading"));
+        }
+
+        if (reading.Source != OdometerSource.Manual)
+        {
+            return Result.Failure(OdometerRules.LinkedReading);
+        }
+
+        var history = await records.ListOdometerForUpdateAsync(vehicle.Id, cancellationToken);
+        records.Remove(reading);
+        writer.Reflag(vehicle, history.Where(r => r.Id != reading.Id));
+        await writer.SaveAsync(vehicle, nameof(OdometerReading), reading.Id, "Deleted", cancellationToken);
+        return Result.Success();
+    }
+}
+
+internal static class OdometerRules
+{
+    public static readonly Error LinkedReading = Error.Conflict(
+        "linked_reading", "This reading belongs to a fuel, service or rental record. Edit that record instead.");
+}
+
 public sealed class AddFuelEntryHandler(IValidator<AddFuelEntryCommand> validator, VehicleRecordWriter writer, IRecordRepository records)
     : ICommandHandler<AddFuelEntryCommand, Result<FuelEntryDto>>
 {
@@ -72,8 +142,12 @@ public sealed class UpdateFuelEntryHandler(IValidator<UpdateFuelEntryCommand> va
             return Error.NotFound("Fuel entry");
         }
 
+        var (oldDate, oldKm) = (entry.Date, entry.OdometerKm);
         entry.Update(c.Date, Kilometres.Of(c.OdometerKm), c.Litres, Money.Of(c.TotalPrice), c.IsFullTank, c.Station, writer.Now);
-        vehicle.ApplyOdometer(entry.OdometerKm, writer.Now);
+        if (!await writer.MoveLinkedReadingAsync(vehicle, OdometerSource.Fuel, oldDate, oldKm, entry.Date, entry.OdometerKm, cancellationToken))
+        {
+            vehicle.ApplyOdometer(entry.OdometerKm, writer.Now);
+        }
         await writer.SaveAsync(vehicle, nameof(FuelEntry), entry.Id, "Updated", cancellationToken);
         return FuelEntryDto.From(entry);
     }
@@ -126,6 +200,7 @@ public sealed class UpdateServiceRecordHandler(IValidator<UpdateServiceRecordCom
             return Error.NotFound("Service record");
         }
 
+        var (oldDate, oldKm) = (record.Date, record.OdometerKm);
         record.Update(c.Date, Kilometres.Of(c.OdometerKm), c.Type, c.Category, c.Title, Money.Of(c.LabourCost),
             c.Description, c.Workshop, writer.Now);
         record.ClearItems();
@@ -134,7 +209,10 @@ public sealed class UpdateServiceRecordHandler(IValidator<UpdateServiceRecordCom
             record.AddItem(item.PartName, item.Quantity, Money.Of(item.UnitCost), item.Brand);
         }
 
-        vehicle.ApplyOdometer(record.OdometerKm, writer.Now);
+        if (!await writer.MoveLinkedReadingAsync(vehicle, OdometerSource.Service, oldDate, oldKm, record.Date, record.OdometerKm, cancellationToken))
+        {
+            vehicle.ApplyOdometer(record.OdometerKm, writer.Now);
+        }
         await writer.SaveAsync(vehicle, nameof(ServiceRecord), record.Id, "Updated", cancellationToken);
         return ServiceRecordDto.From(record);
     }

@@ -1,0 +1,263 @@
+@page "/admin/reference"
+@attribute [Authorize(Roles = "Admin")]
+@inject AdminApiClient AdminApi
+@inject ReferenceApiClient ReferenceApi
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Reference data · Admin · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <div>
+        <MudText Typo="Typo.h4" HtmlTag="h1">Reference data</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            The make/model pick lists and the suggested service intervals offered to owners. Cars keep their make and model
+            as text, and intervals already on a car belong to its owner, so nothing here changes an owner's history.
+        </MudText>
+    </div>
+
+    <MudTabs Outlined Border Rounded TabPanelsClass="pa-4">
+        @* ---- Makes and models ---- *@
+        <MudTabPanel Text="Makes and models">
+            <MudGrid Spacing="2" Class="mb-3">
+                <MudItem xs="12" sm="3"><MudTextField T="string" Label="Make" @bind-Value="_makeName" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="Models (comma-separated)" @bind-Value="_makeModels" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  HelperText="The full list: models left out are removed." />
+                </MudItem>
+                <MudItem xs="12" sm="3" Class="d-flex align-center gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_makeName) || _busy)" OnClick="SaveMakeAsync">
+                        @(_editingMake is null ? "Add make" : "Save make")
+                    </MudButton>
+                    @if (_editingMake is not null)
+                    {
+                        <MudButton Variant="Variant.Text" OnClick="ClearMake">Cancel</MudButton>
+                    }
+                </MudItem>
+            </MudGrid>
+
+            @if (_makes is null)
+            {
+                <MudProgressLinear Indeterminate Color="Color.Primary" />
+            }
+            else
+            {
+                <MudSimpleTable Dense Hover Elevation="0">
+                    <thead><tr><th>Make</th><th>Models</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var m in _makes)
+                        {
+                            <tr>
+                                <td>@m.Name</td>
+                                <td>@string.Join(", ", m.Models)</td>
+                                <td style="white-space:nowrap">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => EditMake(m)" aria-label="Edit make" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteMakeAsync(m)" aria-label="Delete make" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudTabPanel>
+
+        @* ---- Suggested service intervals ---- *@
+        <MudTabPanel Text="Service intervals">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                New cars get these as "suggested — confirm". Only intervals the owner confirms drive reminders.
+            </MudText>
+            <MudGrid Spacing="2" Class="mb-3">
+                <MudItem xs="12" sm="3">
+                    <MudSelect T="ServiceCategory" Label="Category" @bind-Value="_category" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var c in Enum.GetValues<ServiceCategory>())
+                        {
+                            <MudSelectItem Value="c">@Fmt.Words(c)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="3"><MudTextField T="string" Label="Title" @bind-Value="_title" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" sm="2"><MudNumericField T="int?" Label="Every km" @bind-Value="_km" Min="100" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" sm="2"><MudNumericField T="int?" Label="Every months" @bind-Value="_months" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" sm="2" Class="d-flex align-center gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_title) || (_km is null && _months is null) || _busy)" OnClick="SaveIntervalAsync">
+                        @(_editingInterval is null ? "Add" : "Save")
+                    </MudButton>
+                    @if (_editingInterval is not null)
+                    {
+                        <MudButton Variant="Variant.Text" OnClick="ClearInterval">Cancel</MudButton>
+                    }
+                </MudItem>
+            </MudGrid>
+
+            @if (_intervals is null)
+            {
+                <MudProgressLinear Indeterminate Color="Color.Primary" />
+            }
+            else
+            {
+                <MudSimpleTable Dense Hover Elevation="0">
+                    <thead><tr><th>Category</th><th>Title</th><th>Every</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var i in _intervals)
+                        {
+                            <tr>
+                                <td>@Fmt.Words(i.Category)</td>
+                                <td>@i.Title</td>
+                                <td>@Every(i)</td>
+                                <td style="white-space:nowrap">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => EditInterval(i)" aria-label="Edit interval" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteIntervalAsync(i)" aria-label="Delete interval" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </MudTabPanel>
+    </MudTabs>
+</MudStack>
+
+@code {
+    private IReadOnlyList<MakeResponse>? _makes;
+    private IReadOnlyList<ServiceIntervalResponse>? _intervals;
+    private bool _busy;
+
+    private MakeResponse? _editingMake;
+    private string? _makeName;
+    private string? _makeModels;
+
+    private ServiceIntervalResponse? _editingInterval;
+    private ServiceCategory _category = ServiceCategory.Oil;
+    private string? _title;
+    private int? _km;
+    private int? _months;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await RunAsync(async () =>
+        {
+            _makes = await ReferenceApi.ListMakesAsync();
+            _intervals = await AdminApi.ListIntervalsAsync();
+        });
+        _makes ??= [];
+        _intervals ??= [];
+    }
+
+    private static string Every(ServiceIntervalResponse i) => (i.IntervalKm, i.IntervalMonths) switch
+    {
+        ({ } km, { } months) => $"{Fmt.Km(km)} or {months} months",
+        ({ } km, null) => Fmt.Km(km),
+        (null, { } months) => $"{months} months",
+        _ => "—",
+    };
+
+    private void EditMake(MakeResponse m)
+    {
+        _editingMake = m;
+        _makeName = m.Name;
+        _makeModels = string.Join(", ", m.Models);
+    }
+
+    private void ClearMake()
+    {
+        _editingMake = null;
+        _makeName = _makeModels = null;
+    }
+
+    private async Task SaveMakeAsync()
+    {
+        var models = (_makeModels ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var request = new SaveMakeRequest(_makeName!.Trim(), models);
+        await RunAsync(async () =>
+        {
+            if (_editingMake is null)
+            {
+                await AdminApi.AddMakeAsync(request);
+            }
+            else
+            {
+                await AdminApi.UpdateMakeAsync(_editingMake.Id, request);
+            }
+
+            Snackbar.Add($"{request.Name} saved.", Severity.Success);
+            ClearMake();
+            _makes = await ReferenceApi.ListMakesAsync();
+        });
+    }
+
+    private async Task DeleteMakeAsync(MakeResponse m)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete make?", $"Remove {m.Name} and its {m.Models.Count} models from the pick list? Existing cars keep their make.", yesText: "Delete", cancelText: "Cancel") == true)
+        {
+            await RunAsync(async () =>
+            {
+                await AdminApi.DeleteMakeAsync(m.Id);
+                _makes = await ReferenceApi.ListMakesAsync();
+            });
+        }
+    }
+
+    private void EditInterval(ServiceIntervalResponse i)
+    {
+        _editingInterval = i;
+        (_category, _title, _km, _months) = (i.Category, i.Title, i.IntervalKm, i.IntervalMonths);
+    }
+
+    private void ClearInterval()
+    {
+        _editingInterval = null;
+        _title = null;
+        _km = _months = null;
+    }
+
+    private async Task SaveIntervalAsync()
+    {
+        var request = new SaveServiceIntervalRequest(_category, _title!.Trim(), _km, _months);
+        await RunAsync(async () =>
+        {
+            if (_editingInterval is null)
+            {
+                await AdminApi.AddIntervalAsync(request);
+            }
+            else
+            {
+                await AdminApi.UpdateIntervalAsync(_editingInterval.Id, request);
+            }
+
+            Snackbar.Add("Interval saved.", Severity.Success);
+            ClearInterval();
+            _intervals = await AdminApi.ListIntervalsAsync();
+        });
+    }
+
+    private async Task DeleteIntervalAsync(ServiceIntervalResponse i)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Delete interval?", $"Stop suggesting \"{i.Title}\" for new cars? Cars that already have it keep it.", yesText: "Delete", cancelText: "Cancel") == true)
+        {
+            await RunAsync(async () =>
+            {
+                await AdminApi.DeleteIntervalAsync(i.Id);
+                _intervals = await AdminApi.ListIntervalsAsync();
+            });
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

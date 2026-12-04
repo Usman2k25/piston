@@ -22,7 +22,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<ILocalStore>(_ => new LocalStore()); // SQLite: offline cache + pending queue
         builder.Services.AddSingleton<Piston.Client.Offline.IConnectivity>(_ => new MauiConnectivity(Connectivity.Current));
         builder.Services.AddPistonUi();
-        builder.Services.AddPistonClient(ApiBaseUrl());
+        var server = new PreferencesServerAddress(DefaultApiAddress()); // Settings can point the app at another API
+        builder.Services.AddSingleton<IServerAddress>(server);
+        builder.Services.AddPistonClient(server.Current);
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
@@ -33,10 +35,10 @@ public static class MauiProgram
     }
 
     /// <summary>
-    /// Development API address (plain HTTP on the dev machine only, so no dev certificate has to be
-    /// trusted). The Android emulator reaches the host PC at 10.0.2.2. Phase 7 points this at production HTTPS.
+    /// Built-in API address: the development machine over plain HTTP (no dev certificate to trust). The Android
+    /// emulator reaches the host PC at 10.0.2.2. A real phone uses the laptop's Wi-Fi address, set in Settings.
     /// </summary>
-    private static Uri ApiBaseUrl() =>
+    private static Uri DefaultApiAddress() =>
         DeviceInfo.Platform == DevicePlatform.Android
             ? new Uri("http://10.0.2.2:5080/")
             : new Uri("http://localhost:5080/");

@@ -18,4 +18,6 @@ public interface IAuthService
     Task RevokeAsync(string refreshToken, CancellationToken cancellationToken = default);
 
     Task<Result<UserProfile>> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<Result<UserProfile>> UpdateProfileAsync(Guid userId, UpdateProfileCommand command, CancellationToken cancellationToken = default);
 }

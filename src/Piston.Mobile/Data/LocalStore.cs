@@ -63,6 +63,12 @@ public sealed class LocalStore : ILocalStore
         await db.DeleteAsync<PendingOperationRow>(id);
     }
 
+    public async Task ClearCacheAsync()
+    {
+        var db = await _db.Value;
+        await db.DeleteAllAsync<CachedResponseRow>();
+    }
+
     [Table("CachedResponses")]
     public sealed class CachedResponseRow
     {

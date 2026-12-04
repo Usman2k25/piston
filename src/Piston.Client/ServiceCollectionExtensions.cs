@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
         var normalised = baseUrl.AbsoluteUri.EndsWith('/') ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IServerAddress>(new FixedServerAddress(normalised)); // mobile registers its own first
         services.TryAddSingleton<ITokenStore, InMemoryTokenStore>(); // hosts register a real store first
         services.AddSingleton<AuthSession>();
         services.AddTransient<AuthTokenHandler>();
@@ -54,6 +55,7 @@ public static class ServiceCollectionExtensions
         Authenticated<SyncApiClient>(services, normalised);
         Authenticated<AiApiClient>(services, normalised);
         Authenticated<AdminApiClient>(services, normalised);
+        Authenticated<AccountApiClient>(services, normalised);
 
         return services;
     }

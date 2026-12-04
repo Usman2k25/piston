@@ -25,6 +25,16 @@ public sealed class AddOdometerReadingValidator : AbstractValidator<AddOdometerR
     }
 }
 
+public sealed class UpdateOdometerReadingValidator : AbstractValidator<UpdateOdometerReadingCommand>
+{
+    public UpdateOdometerReadingValidator(IClock clock)
+    {
+        RuleFor(x => x.ReadingKm).InclusiveBetween(0, Kilometres.Max);
+        RuleFor(x => x.Date).LessThanOrEqualTo(clock.Today).When(x => x.Date is not null)
+            .WithMessage("The date cannot be in the future.");
+    }
+}
+
 public abstract class FuelFieldsValidator<T> : AbstractValidator<T>
     where T : IFuelFields
 {

@@ -11,6 +11,11 @@ public sealed class RecordsApiClient(HttpClient http) : PistonApiClient(http)
     public Task<OdometerReadingResponse> AddOdometerAsync(Guid vehicleId, AddOdometerReadingRequest request, CancellationToken ct = default) =>
         PostAsync<AddOdometerReadingRequest, OdometerReadingResponse>($"api/vehicles/{vehicleId}/odometer", request, ct);
 
+    public Task<OdometerReadingResponse> UpdateOdometerAsync(Guid readingId, AddOdometerReadingRequest request, CancellationToken ct = default) =>
+        PutAsync<AddOdometerReadingRequest, OdometerReadingResponse>($"api/records/odometer/{readingId}", request, ct);
+
+    public Task DeleteOdometerAsync(Guid readingId, CancellationToken ct = default) => DeleteAsync($"api/records/odometer/{readingId}", ct);
+
     public Task<IReadOnlyList<FuelEntryResponse>> ListFuelAsync(Guid vehicleId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<FuelEntryResponse>>($"api/vehicles/{vehicleId}/fuel", ct);
 

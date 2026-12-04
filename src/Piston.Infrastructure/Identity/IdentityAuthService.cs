@@ -119,6 +119,21 @@ public sealed class IdentityAuthService(
         return user is null ? Error.NotFound("User") : await ToProfileAsync(user);
     }
 
+    public async Task<Result<UserProfile>> UpdateProfileAsync(Guid userId, UpdateProfileCommand command, CancellationToken cancellationToken = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Error.NotFound("User");
+        }
+
+        user.DisplayName = command.DisplayName.Trim();
+        user.City = string.IsNullOrWhiteSpace(command.City) ? null : command.City.Trim();
+        user.IsReseller = command.IsReseller;
+        var updated = await users.UpdateAsync(user);
+        return updated.Succeeded ? await ToProfileAsync(user) : ToValidationError(updated);
+    }
+
     private async Task<Result<AuthTokens>> IssueTokensAsync(AppUser user, CancellationToken cancellationToken, RefreshToken? replacing = null)
     {
         var now = clock.UtcNow;

@@ -1,0 +1,86 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = "Admin")]
+@inject AdminApiClient AdminApi
+@inject ISnackbar Snackbar
+
+<PageTitle>Users · Admin · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <div>
+        <MudText Typo="Typo.h4" HtmlTag="h1">Users</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Everyone with an account. Read-only: admins cannot see or change an owner's cars or records.
+        </MudText>
+    </div>
+
+    @if (_users is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else
+    {
+        <MudTable Items="_users" Dense Hover Outlined Elevation="0" Filter="Matches" Breakpoint="Breakpoint.Sm">
+            <ToolBarContent>
+                <MudText Typo="Typo.subtitle1">@_users.Count accounts</MudText>
+                <MudSpacer />
+                <MudTextField T="string" @bind-Value="_search" Placeholder="Search name, email or city" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Immediate Margin="Margin.Dense" Style="max-width:280px" />
+            </ToolBarContent>
+            <HeaderContent>
+                <MudTh><MudTableSortLabel T="UserSummaryResponse" SortBy="u => u.DisplayName">Name</MudTableSortLabel></MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>City</MudTh>
+                <MudTh>Roles</MudTh>
+                <MudTh><MudTableSortLabel T="UserSummaryResponse" SortBy="u => u.Vehicles">Cars</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel T="UserSummaryResponse" SortBy="u => u.CreatedAt" InitialDirection="SortDirection.Descending">Joined</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Name">
+                    @context.DisplayName
+                    @if (context.IsLockedOut)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Locked out</MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Email">@context.Email</MudTd>
+                <MudTd DataLabel="City">@(context.City ?? "—")</MudTd>
+                <MudTd DataLabel="Roles">
+                    @foreach (var role in context.Roles)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@(role == "Admin" ? Color.Primary : Color.Default)">@role</MudChip>
+                    }
+                    @if (context.IsReseller)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Reseller</MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Cars">@context.Vehicles</MudTd>
+                <MudTd DataLabel="Joined">@Fmt.Date(context.CreatedAt)</MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudStack>
+
+@code {
+    private IReadOnlyList<UserSummaryResponse>? _users;
+    private string? _search;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _users = await AdminApi.ListUsersAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+            _users = [];
+        }
+    }
+
+    private bool Matches(UserSummaryResponse u) =>
+        string.IsNullOrWhiteSpace(_search)
+        || u.DisplayName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || u.Email.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || (u.City?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false);
+}

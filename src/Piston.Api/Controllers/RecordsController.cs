@@ -38,6 +38,30 @@ public sealed class RecordsController : ControllerBase
         (await handler.HandleAsync(new AddOdometerReadingCommand(vehicleId, request.ReadingKm, request.Date), ct))
         .ToActionResult(this, r => StatusCode(StatusCodes.Status201Created, r.ToResponse()));
 
+    /// <summary>Fix a manual reading (typo). Readings made by a fuel, service or rental record return 409: edit that record.</summary>
+    [HttpPut("api/records/odometer/{readingId:guid}")]
+    [ProducesResponseType<OdometerReadingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateOdometer(
+        Guid readingId,
+        AddOdometerReadingRequest request,
+        [FromServices] ICommandHandler<UpdateOdometerReadingCommand, Result<OdometerReadingDto>> handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(new UpdateOdometerReadingCommand(readingId, request.ReadingKm, request.Date), ct))
+        .ToActionResult(this, r => Ok(r.ToResponse()));
+
+    /// <summary>Delete a manual reading. The rest are re-flagged and the car's odometer becomes the highest one left.</summary>
+    [HttpDelete("api/records/odometer/{readingId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteOdometer(
+        Guid readingId,
+        [FromServices] ICommandHandler<DeleteOdometerReadingCommand, Result> handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(new DeleteOdometerReadingCommand(readingId), ct)).ToActionResult(this);
+
     // ---- Fuel ----
 
     [HttpGet("api/vehicles/{vehicleId:guid}/fuel")]

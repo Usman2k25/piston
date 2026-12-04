@@ -85,6 +85,12 @@ internal sealed class FakeRecordRepository : IRecordRepository
     public Task<IReadOnlyList<OdometerReading>> ListOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<OdometerReading>>(Odometer.Where(r => r.VehicleId == vehicleId).ToList());
 
+    public Task<IReadOnlyList<OdometerReading>> ListOdometerForUpdateAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        ListOdometerAsync(vehicleId, cancellationToken);
+
+    public Task<OdometerReading?> GetOdometerAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Odometer.FirstOrDefault(r => r.Id == id));
+
     public Task<IReadOnlyList<FuelEntry>> ListFuelAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<FuelEntry>>(Fuel.Where(r => r.VehicleId == vehicleId).ToList());
 
@@ -110,6 +116,8 @@ internal sealed class FakeRecordRepository : IRecordRepository
     public void Add(ServiceRecord record) => Services.Add(record);
 
     public void Add(Expense expense) => Expenses.Add(expense);
+
+    public void Remove(OdometerReading reading) => Odometer.Remove(reading);
 
     public void Remove(FuelEntry entry) => Fuel.Remove(entry);
 

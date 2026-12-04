@@ -83,3 +83,27 @@ public sealed class GetMeHandler(ICurrentUser currentUser, IAuthService auth) : 
     public Task<Result<UserProfile>> HandleAsync(GetMeQuery query, CancellationToken cancellationToken = default) =>
         auth.GetProfileAsync(currentUser.UserId, cancellationToken);
 }
+
+public sealed class UpdateProfileValidator : AbstractValidator<UpdateProfileCommand>
+{
+    public UpdateProfileValidator()
+    {
+        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.City).MaximumLength(60);
+    }
+}
+
+/// <summary>Saves the caller's own name, city and reseller flag. Nobody can edit another user's profile.</summary>
+public sealed class UpdateProfileHandler(IValidator<UpdateProfileCommand> validator, ICurrentUser currentUser, IAuthService auth)
+    : ICommandHandler<UpdateProfileCommand, Result<UserProfile>>
+{
+    public async Task<Result<UserProfile>> HandleAsync(UpdateProfileCommand command, CancellationToken cancellationToken = default)
+    {
+        if (await validator.ValidateToErrorAsync(command, cancellationToken) is { } error)
+        {
+            return error;
+        }
+
+        return await auth.UpdateProfileAsync(currentUser.UserId, command, cancellationToken);
+    }
+}

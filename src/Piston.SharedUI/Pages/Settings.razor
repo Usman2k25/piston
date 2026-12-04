@@ -1,6 +1,190 @@
 @page "/settings"
+@inject AccountApiClient AccountApi
+@inject AiApiClient AiApi
+@inject SystemApiClient SystemApi
+@inject AuthSession Session
+@inject IServerAddress Server
+@inject ILocalStore LocalStore
+@inject SyncService Sync
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 
 <PageTitle>Settings · Piston</PageTitle>
 
-<PagePlaceholder Title="Settings" Icon="@Icons.Material.Outlined.Settings" Phase="Phase 3"
-                 Description="Your profile and app preferences (sign-out is in the top-right menu)." />
+<MudStack Spacing="3" Style="max-width:760px">
+    <MudText Typo="Typo.h4" HtmlTag="h1">Settings</MudText>
+
+    @* ---- Profile ---- *@
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6">Profile</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@Session.User?.Email</MudText>
+        <MudForm @ref="_form" @bind-IsValid="_valid">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="Display name" @bind-Value="_name" Required RequiredError="Enter a name." MaxLength="100" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="City (optional)" @bind-Value="_city" MaxLength="60" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudSwitch T="bool" @bind-Value="_isReseller" Color="Color.Primary" Label="I buy and sell cars (reseller)" />
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+        <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_valid || _saving)" OnClick="SaveProfileAsync">
+            @(_saving ? "Saving…" : "Save profile")
+        </MudButton>
+    </MudPaper>
+
+    @* ---- Connection and AI ---- *@
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-2">Server and AI</MudText>
+        <MudSimpleTable Dense Elevation="0">
+            <tbody>
+                <tr><td>API server</td><td>@Server.Current</td></tr>
+                <tr><td>API version</td><td>@(_info is null ? "—" : $"{_info.Version} ({_info.Environment})")</td></tr>
+                <tr>
+                    <td>AI assistant</td>
+                    <td>
+                        @if (_ai is null)
+                        {
+                            <span>—</span>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@(_ai.ChatEnabled ? Color.Success : Color.Default)">
+                                @(_ai.ChatEnabled ? "On" : "Off: facts and records only")
+                            </MudChip>
+                            <MudChip T="string" Size="Size.Small">Search: @(_ai.SearchMode == "vector" ? "by meaning" : "keyword")</MudChip>
+                        }
+                    </td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+
+        @if (Server.CanChange)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-4">API server address</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                To use the app on a phone, run the API on the laptop with the "lan" profile and enter the laptop's Wi-Fi address,
+                for example http://192.168.1.20:5080. The new address is used after the app is restarted.
+            </MudText>
+            <MudStack Row Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudTextField T="string" Label="Address" @bind-Value="_address" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:280px" />
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveAddress">Save</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="ResetAddress">Use default (@Server.Default)</MudButton>
+            </MudStack>
+        }
+    </MudPaper>
+
+    @* ---- This device ---- *@
+    @if (LocalStore.IsPersistent)
+    {
+        <MudPaper Outlined Class="pa-4">
+            <MudText Typo="Typo.h6">This device</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                Screens you opened online are saved here so they can be read offline.
+                @(Sync.Queue.Count == 0 ? "No changes are waiting to sync." : $"{Sync.Queue.Count} change(s) are waiting to sync; they are kept.")
+            </MudText>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.DeleteSweep" OnClick="ClearCacheAsync">Clear saved screens</MudButton>
+        </MudPaper>
+    }
+
+    <MudPaper Outlined Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-2">Account</MudText>
+        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">Sign out</MudButton>
+    </MudPaper>
+</MudStack>
+
+@code {
+    private MudForm? _form;
+    private bool _valid = true;
+    private bool _saving;
+    private string? _name;
+    private string? _city;
+    private bool _isReseller;
+    private string? _address;
+    private ApiInfoResponse? _info;
+    private AiStatusResponse? _ai;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _address = Server.Current.ToString();
+        if (Session.User is { } user)
+        {
+            (_name, _city, _isReseller) = (user.DisplayName, user.City, user.IsReseller);
+        }
+
+        try
+        {
+            // Fresh copy from the server (another device may have changed it).
+            var me = await AccountApi.GetMeAsync();
+            (_name, _city, _isReseller) = (me.DisplayName, me.City, me.IsReseller);
+            _info = await SystemApi.GetInfoAsync();
+            _ai = await AiApi.GetStatusAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // Offline: the saved profile above is shown; the server facts stay "—".
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        if (_form is not null)
+        {
+            await _form.ValidateAsync();
+            if (!_form.IsValid)
+            {
+                return;
+            }
+        }
+
+        _saving = true;
+        try
+        {
+            var updated = await AccountApi.UpdateMeAsync(new UpdateProfileRequest(_name ?? string.Empty, _city, _isReseller));
+            await Session.UpdateUserAsync(updated);
+            Snackbar.Add("Profile saved.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void SaveAddress()
+    {
+        if (!Uri.TryCreate(_address?.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            Snackbar.Add("Enter a full address such as http://192.168.1.20:5080", Severity.Warning);
+            return;
+        }
+
+        Server.Save(uri);
+        Snackbar.Add("Saved. Close and reopen the app to use it.", Severity.Info);
+    }
+
+    private void ResetAddress()
+    {
+        Server.Save(null);
+        _address = Server.Default.ToString();
+        Snackbar.Add("Back to the default address after the app is restarted.", Severity.Info);
+    }
+
+    private async Task ClearCacheAsync()
+    {
+        await LocalStore.ClearCacheAsync();
+        Snackbar.Add("Saved screens cleared.", Severity.Success);
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.LogoutAsync();
+        Navigation.NavigateTo("login", replace: true);
+    }
+}

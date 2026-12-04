@@ -38,6 +38,12 @@ public interface IRecordRepository
 
     Task<IReadOnlyList<OdometerReading>> ListOdometerAsync(Guid vehicleId, CancellationToken cancellationToken = default);
 
+    /// <summary>Tracked, so the caller can re-flag the whole history after a correction.</summary>
+    Task<IReadOnlyList<OdometerReading>> ListOdometerForUpdateAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Tracked. Caller checks that its car belongs to the owner.</summary>
+    Task<OdometerReading?> GetOdometerAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<FuelEntry>> ListFuelAsync(Guid vehicleId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ServiceRecord>> ListServicesAsync(Guid vehicleId, CancellationToken cancellationToken = default);
@@ -57,6 +63,8 @@ public interface IRecordRepository
     void Add(ServiceRecord record);
 
     void Add(Expense expense);
+
+    void Remove(OdometerReading reading);
 
     void Remove(FuelEntry entry);
 

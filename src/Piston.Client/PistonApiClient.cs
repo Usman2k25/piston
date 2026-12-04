@@ -56,6 +56,13 @@ public abstract class PistonApiClient(HttpClient http)
         return await ReadAsync<TResponse>(response, cancellationToken);
     }
 
+    /// <summary>PUT whose success response has no body (204).</summary>
+    protected async Task PutAsync<TRequest>(string path, TRequest body, CancellationToken cancellationToken = default)
+    {
+        using var response = await Http.PutAsJsonAsync(path, body, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     /// <summary>Multipart upload (POST or PUT) of one file plus form fields.</summary>
     protected async Task<TResponse> SendFileAsync<TResponse>(
         HttpMethod method,

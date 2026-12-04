@@ -49,7 +49,10 @@ public static class DependencyInjection
         services.AddScoped<IRecordRepository, RecordRepository>();
         services.AddScoped<IRentalRepository, RentalRepository>();
         services.AddScoped<IPassportRepository, PassportRepository>();
-        services.AddScoped<IReferenceDataRepository, ReferenceDataRepository>();
+        services.AddScoped<ReferenceDataRepository>();
+        services.AddScoped<IReferenceDataRepository>(sp => sp.GetRequiredService<ReferenceDataRepository>());
+        services.AddScoped<Application.Admin.IReferenceDataEditor>(sp => sp.GetRequiredService<ReferenceDataRepository>());
+        services.AddScoped<Application.Admin.IUserDirectory, Identity.UserDirectory>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
         services.AddScoped<IJobRepository, JobRepository>();

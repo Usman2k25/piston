@@ -3,6 +3,7 @@
 @inject OfflineRecordWriter Writer
 @inject SyncService Sync
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 <MudPaper Outlined Class="pa-4">
     <MudText Typo="Typo.h6" Class="mb-2">Odometer</MudText>
@@ -29,7 +30,16 @@
                 {
                     <tr>
                         <td>@Fmt.Date(r.RecordedAt)</td>
-                        <td>@Fmt.Km(r.ReadingKm)</td>
+                        <td>
+                            @if (_editingId == r.Id)
+                            {
+                                <MudNumericField T="int?" @bind-Value="_editKm" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:140px" aria-label="Corrected reading" />
+                            }
+                            else
+                            {
+                                @Fmt.Km(r.ReadingKm)
+                            }
+                        </td>
                         <td>@Fmt.Words(r.Source)</td>
                         <td>
                             @if (r.IsFlagged)
@@ -37,6 +47,19 @@
                                 <MudTooltip Text="Lower than the previous reading: a typo, or the meter may have been rolled back.">
                                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Flag">Flagged</MudChip>
                                 </MudTooltip>
+                            }
+                            @if (CanChange(r))
+                            {
+                                @if (_editingId == r.Id)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Disabled="@(_editKm is null || _busy)" OnClick="() => SaveEditAsync(r)" aria-label="Save reading" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _editingId = null" aria-label="Cancel edit" />
+                                }
+                                else
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(r)" aria-label="Edit reading" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Disabled="_busy" OnClick="() => DeleteAsync(r)" aria-label="Delete reading" />
+                                }
                             }
                         </td>
                     </tr>
@@ -61,6 +84,62 @@
     private bool _busy;
     private bool _showAll;
     private DateTimeOffset _loadedFor;
+    private Guid? _editingId;
+    private int? _editKm;
+
+    // Only manual readings are edited here; the others change with their fuel, service or rental record.
+    // Edits need the server, so they are hidden while showing saved (offline) data.
+    private bool CanChange(OdometerReadingResponse r) =>
+        Vehicle.Status != VehicleStatus.Sold && r.Source == OdometerSource.Manual && Sync.IsOnline;
+
+    private void StartEdit(OdometerReadingResponse r)
+    {
+        _editingId = r.Id;
+        _editKm = r.ReadingKm;
+    }
+
+    private async Task SaveEditAsync(OdometerReadingResponse r)
+    {
+        await ChangeAsync(async () =>
+        {
+            var updated = await RecordsApi.UpdateOdometerAsync(r.Id, new AddOdometerReadingRequest(_editKm!.Value));
+            Snackbar.Add(updated.IsFlagged ? "Saved, but flagged: lower than the previous reading." : "Reading corrected.",
+                updated.IsFlagged ? Severity.Warning : Severity.Success);
+            _editingId = null;
+        });
+    }
+
+    private async Task DeleteAsync(OdometerReadingResponse r)
+    {
+        var ok = await Dialogs.ShowMessageBoxAsync("Delete reading?", $"Delete the reading of {Fmt.Km(r.ReadingKm)} from {Fmt.Date(r.RecordedAt)}? The other readings are checked again.", yesText: "Delete", cancelText: "Cancel");
+        if (ok == true)
+        {
+            await ChangeAsync(async () =>
+            {
+                await RecordsApi.DeleteOdometerAsync(r.Id);
+                Snackbar.Add("Reading deleted.", Severity.Success);
+            });
+        }
+    }
+
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        _busy = true;
+        try
+        {
+            await change();
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {

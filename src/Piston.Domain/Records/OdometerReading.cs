@@ -43,4 +43,36 @@ public sealed class OdometerReading : Entity
         var flagged = previous is { } before && readingKm < before;
         return new OdometerReading(vehicleId, readingKm, recordedAt, source, flagged);
     }
+
+    /// <summary>Fixes the value or moment of a reading (a typo, or its fuel/service record was edited).</summary>
+    public void Correct(Kilometres readingKm, DateTimeOffset recordedAt, DateTimeOffset now)
+    {
+        ReadingKm = readingKm;
+        RecordedAt = recordedAt;
+        Touch(now);
+    }
+
+    internal void SetFlag(bool isFlagged) => IsFlagged = isFlagged;
+}
+
+/// <summary>
+/// Re-applies the rollback rule to a car's whole reading history after a reading was edited or deleted:
+/// in time order, a reading lower than the one before it is flagged; every other reading is not.
+/// </summary>
+public static class OdometerHistory
+{
+    /// <returns>The highest remaining reading (the car's odometer), or null when none remain.</returns>
+    public static Kilometres? Reflag(IEnumerable<OdometerReading> readings)
+    {
+        Kilometres? previous = null;
+        Kilometres? highest = null;
+        foreach (var reading in readings.OrderBy(r => r.RecordedAt).ThenBy(r => r.CreatedAt))
+        {
+            reading.SetFlag(previous is { } before && reading.ReadingKm < before);
+            previous = reading.ReadingKm;
+            highest = highest is { } top && top >= reading.ReadingKm ? top : reading.ReadingKm;
+        }
+
+        return highest;
+    }
 }

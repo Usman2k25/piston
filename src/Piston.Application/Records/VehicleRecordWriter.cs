@@ -51,6 +51,44 @@ public sealed class VehicleRecordWriter(
         return reading;
     }
 
+    /// <summary>
+    /// After a reading was corrected or deleted: re-flag the whole history in time order and set the car's
+    /// odometer to the highest remaining reading. <paramref name="remaining"/> must not contain a deleted reading.
+    /// </summary>
+    public void Reflag(Vehicle vehicle, IEnumerable<OdometerReading> remaining)
+    {
+        if (OdometerHistory.Reflag(remaining) is { } highest)
+        {
+            vehicle.ResetOdometer(highest, clock.UtcNow);
+        }
+    }
+
+    /// <summary>
+    /// A fuel fill or service was edited: move the odometer reading it created (same source, day and km) to the
+    /// new day and km, then re-flag. Returns false when that reading cannot be found (it was deleted by hand).
+    /// </summary>
+    public async Task<bool> MoveLinkedReadingAsync(
+        Vehicle vehicle, OdometerSource source, DateOnly oldDate, Kilometres oldKm, DateOnly newDate, Kilometres newKm,
+        CancellationToken cancellationToken)
+    {
+        var history = await records.ListOdometerForUpdateAsync(vehicle.Id, cancellationToken);
+        var linked = history.FirstOrDefault(r =>
+            r.Source == source && r.ReadingKm == oldKm && RecordTime.ToPakistanDate(r.RecordedAt) == oldDate);
+        if (linked is null)
+        {
+            return false;
+        }
+
+        if (oldDate != newDate || oldKm != newKm)
+        {
+            var at = oldDate == newDate ? linked.RecordedAt : RecordTime.ToTimestamp(newDate, clock);
+            linked.Correct(newKm, at, clock.UtcNow);
+        }
+
+        Reflag(vehicle, history);
+        return true;
+    }
+
     /// <summary>Record types whose text the AI will search (Phase 6). Odometer readings and bookings are not indexed.</summary>
     public static bool IsIndexed(string entityType) => entityType is nameof(FuelEntry) or nameof(ServiceRecord) or nameof(Expense);
 

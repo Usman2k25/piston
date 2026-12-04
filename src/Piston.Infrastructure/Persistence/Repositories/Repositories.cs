@@ -51,6 +51,15 @@ public sealed class RecordRepository(PistonDbContext db) : IRecordRepository
             .OrderBy(r => r.RecordedAt)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<OdometerReading>> ListOdometerForUpdateAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
+        await db.OdometerReadings
+            .Where(r => r.VehicleId == vehicleId)
+            .OrderBy(r => r.RecordedAt)
+            .ToListAsync(cancellationToken);
+
+    public Task<OdometerReading?> GetOdometerAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.OdometerReadings.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
     public async Task<IReadOnlyList<FuelEntry>> ListFuelAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
         await db.FuelEntries.AsNoTracking()
             .Where(f => f.VehicleId == vehicleId)
@@ -86,6 +95,8 @@ public sealed class RecordRepository(PistonDbContext db) : IRecordRepository
     public void Add(ServiceRecord record) => db.ServiceRecords.Add(record);
 
     public void Add(Expense expense) => db.Expenses.Add(expense);
+
+    public void Remove(OdometerReading reading) => db.OdometerReadings.Remove(reading);
 
     public void Remove(FuelEntry entry) => db.FuelEntries.Remove(entry);
 
@@ -221,8 +232,25 @@ public sealed class DocumentRepository(PistonDbContext db) : IDocumentRepository
     public void Remove(Document document) => db.Documents.Remove(document);
 }
 
-public sealed class ReferenceDataRepository(PistonDbContext db) : IReferenceDataRepository
+public sealed class ReferenceDataRepository(PistonDbContext db) : IReferenceDataRepository, Application.Admin.IReferenceDataEditor
 {
+    public Task<VehicleMake?> GetMakeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.VehicleMakes.Include(m => m.Models).FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public Task<bool> MakeNameTakenAsync(string name, Guid? exceptId, CancellationToken cancellationToken = default) =>
+        db.VehicleMakes.AnyAsync(m => m.Name.ToLower() == name.ToLower() && m.Id != exceptId, cancellationToken);
+
+    public Task<ServiceIntervalTemplate?> GetIntervalAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.ServiceIntervalTemplates.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+
+    public void Add(VehicleMake make) => db.VehicleMakes.Add(make);
+
+    public void Remove(VehicleMake make) => db.VehicleMakes.Remove(make);
+
+    public void Add(ServiceIntervalTemplate template) => db.ServiceIntervalTemplates.Add(template);
+
+    public void Remove(ServiceIntervalTemplate template) => db.ServiceIntervalTemplates.Remove(template);
+
     public async Task<IReadOnlyList<VehicleMake>> ListMakesAsync(CancellationToken cancellationToken = default) =>
         await db.VehicleMakes.AsNoTracking()
             .Include(m => m.Models)

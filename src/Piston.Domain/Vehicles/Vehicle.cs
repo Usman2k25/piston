@@ -193,6 +193,19 @@ public sealed class Vehicle : Entity, IOwned
         return true;
     }
 
+    /// <summary>
+    /// Sets the odometer to the highest reading left after one was corrected or deleted. Unlike
+    /// <see cref="ApplyOdometer"/> this may lower it, because the higher value was the mistake.
+    /// </summary>
+    public void ResetOdometer(Kilometres highestReading, DateTimeOffset now)
+    {
+        if (CurrentOdometerKm != highestReading)
+        {
+            CurrentOdometerKm = highestReading;
+            Touch(now);
+        }
+    }
+
     private void SetDetails(
         string make,
         string model,

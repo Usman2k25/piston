@@ -54,5 +54,7 @@ public class AuthValidatorTests
         public Task RevokeAsync(string refreshToken, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<Result<UserProfile>> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<UserProfile>> UpdateProfileAsync(Guid userId, UpdateProfileCommand command, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

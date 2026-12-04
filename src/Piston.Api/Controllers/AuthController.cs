@@ -68,6 +68,20 @@ public sealed class AuthController : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Edit your own name, city and reseller flag.</summary>
+    [HttpPut("me")]
+    [Authorize]
+    [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateMe(
+        UpdateProfileRequest request,
+        [FromServices] ICommandHandler<UpdateProfileCommand, Result<UserProfile>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new UpdateProfileCommand(request.DisplayName, request.City, request.IsReseller), cancellationToken);
+        return result.ToActionResult(this, profile => Ok(profile.ToResponse()));
+    }
+
     /// <summary>The signed-in user.</summary>
     [HttpGet("me")]
     [Authorize]

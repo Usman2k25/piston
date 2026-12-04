@@ -74,6 +74,19 @@ public sealed class AuthSession(AuthApiClient api, ITokenStore store, TimeProvid
         }
     }
 
+    /// <summary>The profile was edited: keep the tokens, show the new name everywhere.</summary>
+    public async Task UpdateUserAsync(UserResponse user)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _session = _session with { User = user };
+        await store.SaveAsync(_session);
+        Changed?.Invoke();
+    }
+
     /// <summary>An access token that is valid for at least another minute, or null if signed out.</summary>
     public async Task<string?> GetAccessTokenAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
