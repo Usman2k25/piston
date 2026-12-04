@@ -1,0 +1,135 @@
+# Piston
+
+Vehicle ownership, reselling and rental platform for Pakistan's used-car market. One car = one digital history
+(purchase, fuel, services, expenses, rentals, sale and profit), a shareable read-only **Vehicle Passport** for
+buyers, and an AI assistant that answers from the car's own records with sources.
+
+- **API:** ASP.NET Core (.NET 10) with EF Core, Supabase Postgres + pgvector, SignalR and a background job queue
+- **Web:** Blazor WebAssembly PWA
+- **Mobile:** .NET MAUI Blazor Hybrid (Android + Windows), with offline mode on SQLite
+- **AI:** Semantic Kernel on Groq, local MiniLM embeddings
+
+`PISTON_PLAN.md` is the plan. `docs/` holds the architecture, ERD, API list, per-phase explanations, test results,
+user-testing kit and viva guide.
+
+## Requirements
+
+- Windows 10/11 with the .NET SDK 10 (`global.json`) and Visual Studio with the ASP.NET and .NET MAUI workloads.
+- Android emulator or phone, for the Android app.
+- A Supabase project (session pooler connection string, private bucket `documents`, `vector` extension) and a Groq
+  API key.
+
+## Secrets (never in git)
+
+Stored with `dotnet user-secrets` under the ID `piston-api`:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Default" "<Supabase session pooler string>" --project src/Piston.Api
+dotnet user-secrets set "Supabase:Url" "https://<project>.supabase.co" --project src/Piston.Api
+dotnet user-secrets set "Supabase:ServiceKey" "<service_role key>" --project src/Piston.Api
+dotnet user-secrets set "Groq:ApiKey" "<groq key>" --project src/Piston.Api
+dotnet user-secrets set "Jwt:Key" "<random string, 32+ characters>" --project src/Piston.Api
+dotnet user-secrets set "Seed:AdminEmail" "admin@piston.local" --project src/Piston.Api
+dotnet user-secrets set "Seed:AdminPassword" "<admin password>" --project src/Piston.Api
+```
+
+Optional demo account (3 cars, about 6 months of history, created once on start-up):
+
+```powershell
+dotnet user-secrets set "Seed:DemoData" "true" --project src/Piston.Api
+dotnet user-secrets set "Seed:DemoPassword" "<demo password>" --project src/Piston.Api
+```
+
+Sign in as `demo@piston.local` with that password.
+
+## Build and test
+
+```powershell
+dotnet build Piston.sln
+```
+
+```powershell
+dotnet test Piston.sln
+```
+
+The integration tests use the API's database and only create and delete `@test.piston` accounts. Last full run:
+261 passed, 0 failed (`docs/test-results.md`).
+
+## Run
+
+Run each command in its own terminal, from the repository root.
+
+```powershell
+dotnet run --project src/Piston.Api --launch-profile http
+```
+
+```powershell
+dotnet run --project src/Piston.Web --launch-profile http
+```
+
+```powershell
+dotnet run --project src/Piston.Mobile -f net10.0-windows10.0.19041.0
+```
+
+- API and Swagger: http://localhost:5080/swagger
+- Web PWA: http://localhost:5090
+- The third command runs the Windows app.
+
+**Android emulator:** start one from Android Studio, then run `dotnet build src/Piston.Mobile -t:Run -f net10.0-android`.
+It reaches the API at `http://10.0.2.2:5080`.
+
+**A real phone on the same Wi-Fi:**
+1. Run the API with `--launch-profile lan` and allow it through Windows Firewall.
+2. Find the laptop's IPv4 address with `ipconfig`.
+3. In the app, open **Settings → API server address**, enter `http://<that address>:5080`, then restart the app.
+
+**Release builds** (output in the git-ignored `publish/` folder):
+
+```powershell
+dotnet publish src/Piston.Mobile -f net10.0-android -c Release -o publish/android
+```
+
+```powershell
+dotnet publish src/Piston.Mobile -f net10.0-windows10.0.19041.0 -c Release -o publish/windows
+```
+
+**Serve the PWA from the API** (the same thing the Docker image does):
+
+```powershell
+dotnet publish src/Piston.Web -c Release -o publish/web
+```
+
+```powershell
+Copy-Item publish/web/wwwroot/* src/Piston.Api/wwwroot -Recurse -Force
+```
+
+Afterwards empty `src/Piston.Api/wwwroot` again, keeping `.gitkeep`.
+
+## AI
+
+- With `Groq:ApiKey` set, the assistant uses Groq through Semantic Kernel.
+- Without a key, or with `Ai:Enabled=false`, every AI screen still works and shows facts and matching records.
+- Meaning-based search needs the local embedding model (about 90 MB, git-ignored). Without it, search falls back to
+  Postgres full-text search.
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/download-model.ps1
+  ```
+
+- Global guides: sign in as the admin, open **AI knowledge**, and upload the three files in `docs/knowledge/`.
+
+## Docker
+
+See `docs/explain/phase-8.md`.
+
+## Docs
+
+| File | What |
+|---|---|
+| `docs/ARCHITECTURE.md` | Layers, dependency rule, SOLID, request flow |
+| `docs/ERD.md` | Database diagram |
+| `docs/API.md` | Every endpoint (regenerate with `scripts/generate-api-docs.ps1` while the API runs) |
+| `docs/explain/phase-*.md` | What each phase built and likely viva questions |
+| `docs/test-results.md` | Latest full test run |
+| `docs/USER_TESTING.md` | Tasks, feedback form and fix log for the five testers |
+| `docs/VIVA.md` | Pitch, demo script, feature map, Q&A, backup plan |

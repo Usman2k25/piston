@@ -11,7 +11,7 @@ An empty but correct skeleton that every later phase plugs into:
   MAUI app: app bar, navigation drawer, Dashboard, and placeholder pages for every section.
 - **A typed API client** used by both front ends.
 - **Four test projects** (26 tests), including tests that fail if anyone breaks the dependency rule.
-- **A Dockerfile** (written now, built on the Mac in Phase 8) and the architecture + ERD docs.
+- **A Dockerfile** (written now, built and run in Phase 8) and the architecture + ERD docs.
 
 No database, entities or login yet; those are Phase 2.
 
@@ -66,7 +66,7 @@ page shows a red "Could not reach the API" alert instead of crashing.
   PWA routes like `/vehicles/123` survive a page refresh.
 - **Local development uses plain HTTP on localhost** (ports 5080/5090). The .NET dev certificate is
   not trusted on this PC, and the Android emulator would need extra setup for it. Production runs
-  on HTTPS (Render).
+  on HTTPS wherever it is hosted (the project is demoed locally; see Phase 7).
 - **Package versions live in each `.csproj`** (no central package file). It is simpler, and MAUI's
   `$(MauiVersion)` doesn't fit central versioning cleanly.
 - **A fourth test project, `Piston.ArchitectureTests`,** keeps the rule checks separate and easy to
@@ -100,7 +100,7 @@ page shows a red "Could not reach the API" alert instead of crashing.
    call `AddPistonUi()` and `AddPistonClient(url)`, with only the API URL differing.
 
 6. **Why does the API serve the PWA?**
-   One container, one URL, one HTTPS certificate on Render, and no CORS in production because the
+   One container, one URL, one HTTPS certificate when hosted, and no CORS in production because the
    PWA and API share an origin. During development the Web app runs separately and CORS allows it.
 
 7. **What happens when the API throws an unexpected exception?**

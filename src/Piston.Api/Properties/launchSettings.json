@@ -12,6 +12,16 @@
         "App__PublicWebUrl": "http://localhost:5090"
       }
     },
+    "lan": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://0.0.0.0:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "App__PublicWebUrl": ""
+      }
+    },
     "https": {
       "commandName": "Project",
       "dotnetRunMessages": true,

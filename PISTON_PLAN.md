@@ -97,8 +97,8 @@ lookups, OBD diagnostics, AI certifying a car's condition, multi-staff dealer ac
 | QR | `QRCoder` | Passport QR |
 | Validation | `FluentValidation` | Clean validators in Application |
 | Tests | xUnit (plain asserts) + `WebApplicationFactory`; integration tests run against the main Supabase project, creating and then deleting only `@test.piston` accounts (a separate test project is optional) | Required; real Postgres in tests without needing Docker on Windows |
-| Container | Dockerfile (multi-stage) for API (also serves the PWA files). Written early, **built and run on the Mac at the very end** (see 6.1) | Required; Docker Desktop doesn't install on this Windows build |
-| Hosting | Render free web service (Render builds the Dockerfile itself from GitHub) for API + PWA; Supabase free project for DB/storage | Free; one public URL; no local Docker needed to deploy |
+| Container | Dockerfile (multi-stage) for API (also serves the PWA files). Written early, built and run in Phase 8 | Required. The current Docker Desktop refuses this Windows 10 21H2 build; 4.34.3, the last release that accepts build 19044, is used instead |
+| Hosting | **None (decided 4 Dec 2026).** The demo runs locally on the Windows laptop; phones reach it over Wi-Fi (`lan` profile). Supabase free project for DB/storage | Free; nothing to keep awake; the Dockerfile stays ready for any host later |
 
 ## 3. Architecture
 
@@ -220,7 +220,8 @@ Booking overlap: reject if another `Confirmed/CheckedOut` booking for the vehicl
 - Public: `GET /api/public/passports/{token}`, `POST /api/public/passports/{token}/ask`
 - AI: `POST /api/ai/chat`, `GET /api/vehicles/{id}/insights`, `GET /api/vehicles/{id}/maintenance-plan`, `POST /api/ai/invoices` (queues job), `GET /api/jobs/{id}`, `POST /api/ai/invoices/{jobId}/confirm`
 - Sync: `POST /api/sync/push` (batch of pending ops with client IDs), `GET /api/sync/pull?since=`
-- Admin: `GET|POST /api/admin/knowledge`, `GET /api/admin/users`
+- Admin: `GET|POST /api/admin/knowledge`, `GET /api/admin/users`, `POST|PUT|DELETE /api/admin/makes`, `GET|POST|PUT|DELETE /api/admin/service-intervals`
+- Profile: `PUT /api/auth/me`; odometer corrections: `PUT|DELETE /api/records/odometer/{id}` (manual readings only)
 - SignalR hub: `/hubs/notifications` (events: `JobQueued`, `JobProcessing`, `JobCompleted`, `JobFailed`, `RecordSynced`, `BookingChanged`, `DashboardChanged`)
 
 Every owner endpoint loads the vehicle/booking by `Id AND OwnerId = currentUser`; not
@@ -232,7 +233,7 @@ Each phase lists: goal, work, done-when, what you do. Order matters; don't skip 
 
 ### Phase 0 — Setup (you, ~1 hour, before Claude codes)
 You do these (Claude walks through each step when asked):
-1. Visual Studio 2022/2026 with workloads: ASP.NET & web, .NET MAUI (includes Android SDK + emulator). **No Docker on Windows** (this Windows 10 build is too old for Docker Desktop); Docker happens on the Mac in Phase 8. Git installed and signed in to GitHub (`gh auth login`).
+1. Visual Studio 2022/2026 with workloads: ASP.NET & web, .NET MAUI (includes Android SDK + emulator). Docker is left to Phase 8 (the current Docker Desktop needs a newer Windows 10 build). Git installed and signed in to GitHub (`gh auth login`).
 2. Supabase: create project (region close to Pakistan, e.g. Singapore/Mumbai). Save the DB password. Copy the **Session pooler** connection string (Connect → Session pooler, port 5432; the direct connection is IPv6-only). In SQL editor run `create extension if not exists vector;`. Storage → create **private** bucket `documents`. Copy Project URL and `service_role` key.
    (Optional) a second project for tests; not needed: tests run safely against the main project.
 3. Groq: create an API key at https://console.groq.com/keys.
@@ -245,7 +246,7 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`.
 - SharedUI: MudBlazor theme (Piston brand: dark graphite + piston-orange accent), main layout, nav (Dashboard, Vehicles, Rentals, Customers, Passports, AI Assistant, Settings), placeholder pages. Mobile and Web both render it.
 - Client: `PistonApiClient` base with typed clients registered via `AddPistonClient(baseUrl)`.
 - Tests projects + one architecture test (dependency rule) + one trivial domain test.
-- Dockerfile (multi-stage, builds API + publishes Web into `wwwroot`) and `.dockerignore` are written now but **not built on Windows**; they are built and run on the Mac in Phase 8.
+- Dockerfile (multi-stage, builds API + publishes Web into `wwwroot`) and `.dockerignore` are written now and built and run in Phase 8.
 - Docs: `ARCHITECTURE.md` (Mermaid layer diagram, dependency rule, SOLID table), `ERD.md` (Mermaid ER).
 - Done when: solution builds, Web and Mobile (Windows) open showing the shell, Swagger loads, tests pass, pushed.
 
@@ -287,26 +288,30 @@ Claude checks: `dotnet --list-sdks`, `dotnet workload list`.
 - Resilience: AI off/no key/rate-limited → friendly message, app still fully works. Rate-limit per user (ASP.NET rate limiter) to protect the free tier.
 - Done when: viva demos work — ask last oil change (cites record), ask what a radiator does (cites knowledge doc), combined question, buyer analysis of a passport, invoice → draft → confirm; tests use a fake `IAiChatService`, pushed.
 
-### Phase 7 — Tests, deployment, real users, viva prep (Day 6–7)
+### Phase 7 — Tests, builds, real users, viva prep (Day 6–7) — done 4 Dec 2026 (`docs/explain/phase-7.md`)
+Hosting on Render was dropped: the demo runs locally. Gaps left from earlier phases were closed first: odometer
+edit/delete with re-flagging, admin users + reference data, the Settings page. 261 tests pass (`docs/test-results.md`).
 - Tests: finish domain tests (calculations, booking rules, odometer, passport expiry), application tests with fakes (ownership, validation, cache invalidation, AI draft not saved before confirm), API integration tests against Supabase (auth, 404 on other user's vehicle, fuel POST valid/invalid, revoke, sync idempotency, overlap). `dotnet test` all green; screenshot of the run in `docs/`.
-- Deploy: connect the GitHub repo to Render; Render builds the Dockerfile on its own servers (no local Docker needed), secrets as env vars. If the Render build fails, read its build log and fix the Dockerfile. Check HTTPS URL, PWA installable from Chrome, mobile app pointed at production URL, Android APK built (`dotnet publish -f net10.0-android -c Release`) for testers; Windows build for the demo laptop.
+- Builds (no hosting): Android APK (`dotnet publish -f net10.0-android -c Release`) for testers, unpackaged Windows build for the demo laptop, `lan` launch profile + mobile "API server address" setting so a phone on the same Wi-Fi reaches the laptop.
 - Demo data: seed script creating a realistic demo account (3 cars: one sold with profit, one rented with bookings, one in preparation; 6 months of records).
 - Real users: 5 testers (car owners/resellers), task list from the guideline, feedback form in `docs/USER_TESTING.md` (task, time, confusion, bug), fix log.
-- `docs/VIVA.md`: 2-minute pitch, architecture walk-through script, where each of the 10 mandatory features lives (file paths), SOLID evidence, Q&A list, backup plan (local API on Windows + Docker on the Mac + screenshots if hosting fails).
+- `docs/VIVA.md`: 2-minute pitch, architecture walk-through script, where each of the 10 mandatory features lives (file paths), SOLID evidence, Q&A list, backup plan (local API on Windows + Docker + screenshots).
 - Done when: everything except Docker is ticked, pushed.
 
-### Phase 8 — Docker on the Mac (the very end)
-Docker Desktop won't install on this Windows 10 build, so Docker is done last, on the Mac.
-1. On the Mac: install Docker Desktop (Apple Silicon or Intel build to match the Mac), `git clone https://github.com/Usman2k25/piston.git`.
-2. Create a `.env` file next to the Dockerfile (never committed) with the same secrets as user-secrets: connection string, Supabase URL + service key, Groq key, JWT key.
+### Phase 8 — Docker on Windows (the very end)
+The current Docker Desktop needs Windows 10 22H2 (build 19045); this PC is 21H2 (19044). Docker Desktop **4.34.3**
+is the last release whose installer accepts 19044, so it is used with the WSL 2 backend.
+1. Turn on WSL 2 (`wsl --install --no-distribution`), install Docker Desktop 4.34.3, restart Windows.
+2. Create a `.env` file in the repository root (git-ignored, deleted after use) with the user-secrets as environment
+   variables: `ConnectionStrings__Default`, `Supabase__Url`, `Supabase__ServiceKey`, `Groq__ApiKey`, `Jwt__Key`.
 3. Build and run:
    `docker build -t piston-api -f src/Piston.Api/Dockerfile .`
    `docker run --env-file .env -p 8080:8080 piston-api`
    Open `http://localhost:8080/swagger` and `http://localhost:8080` (PWA).
-   On an Apple Silicon Mac, the image for any amd64 host is built with `docker build --platform linux/amd64 …`; for the local demo the native build is fine.
-4. Fix anything that fails (usually file paths in the Dockerfile or the ONNX model not copied), push fixes from the Mac.
-5. Screenshots of `docker build`, `docker ps` and the running app go into `docs/` for the viva.
-- Done when: the container runs on the Mac and serves Swagger + PWA, screenshots saved, checklist in section 7 fully ticked, pushed, tagged `v1.0`.
+4. Fix anything that fails (QuestPDF fonts in the Linux image, the ONNX model download).
+5. Output of `docker build`, `docker ps` and screenshots of the running app go into `docs/` for the viva.
+- Done when: the container serves Swagger + PWA + a PDF, checklist in section 7 fully ticked, pushed, tagged `v1.0`.
+  If Docker cannot run on this PC, the Dockerfile stays as written and Phase 8 is recorded as "not run".
 
 ## 7. Mandatory feature checklist (where each lives)
 
@@ -320,7 +325,7 @@ Docker Desktop won't install on this Windows 10 build, so Docker is done last, o
 | 6 | Auth (signup, login, roles, JWT) | `Infrastructure/Identity`, `Api/Auth` |
 | 7 | SignalR | `Api/Hubs/NotificationsHub.cs`, `Client/Realtime/NotificationService.cs` |
 | 8 | Semantic Kernel + RAG | `Infrastructure/Ai`, `Application/Ai` |
-| 9 | Docker | `Piston.Api/Dockerfile` (built on Render + run on the Mac, Phase 8) |
+| 9 | Docker | `Piston.Api/Dockerfile` (Phase 8, `docs/explain/phase-8.md`) |
 | 10 | xUnit + API tests | `tests/` |
 
 ## 8. Risks and fallbacks
@@ -328,11 +333,10 @@ Docker Desktop won't install on this Windows 10 build, so Docker is done last, o
 | Risk | Fallback |
 |---|---|
 | Supabase connection/IPv6 issues | Use Session pooler string; else try the Transaction pooler (port 6543, `No Reset On Close=true;Max Auto Prepare=0`) |
-| No Docker on Windows | Integration tests run against Supabase (no Docker needed); Render builds the image; local Docker run happens on the Mac in Phase 8 |
+| Current Docker Desktop refuses Windows 10 21H2 | Install Docker Desktop 4.34.3 (last release for build 19044) on WSL 2; if that fails too, the Dockerfile stays as written and integration tests still run against Supabase (no Docker needed) |
 | MAUI Android build problems | Demo on Windows MAUI target; APK later |
 | Groq rate limits / model removed | Model names in config; per-user rate limit; fake AI mode shows rule-based facts |
 | ONNX embedding setup issues | Fall back to PostgreSQL full-text search for retrieval (documented limitation) |
-| Render free tier sleeps | Open the URL 1 min before the demo; local API on Windows or Docker on the Mac as backup |
 | Time runs out | Cut order: quotation compare (not planned) → buyer AI → invoice photo (keep PDF) → rental calendar view. Never cut architecture or the 10 mandatory features |
 
 ## 9. How to run
@@ -384,8 +388,8 @@ contents are git-ignored.
 
 **Passport links and QR codes** point to `App:PublicWebUrl` + `/p/{token}`. In development the
 launch profiles set it to the Web app (`http://localhost:5090`). When the API serves the PWA (Docker,
-Render) leave it empty: the API then uses its own public address. To open a QR code on a phone, the
-link must be reachable from the phone, i.e. the deployed URL (Phase 7).
+or the `lan` profile) leave it empty: the API then uses its own address. To open a QR code on a phone, the
+link must be reachable from the phone: serve the PWA from the API and run it with the `lan` profile.
 
 **AI (Phase 6).** With `Groq:ApiKey` set, the assistant uses Groq through Semantic Kernel; without it (or with
 `Ai:Enabled=false`) every AI screen still works and shows the facts and matching records instead. For meaning-based
@@ -403,7 +407,8 @@ user per minute (`RateLimits:AiPerUserPerMinute`) and 10 per IP for the public p
 dotnet ef migrations add <Name> --project src/Piston.Infrastructure --startup-project src/Piston.Api --output-dir Persistence/Migrations
 dotnet ef database update --project src/Piston.Infrastructure --startup-project src/Piston.Api
 ```
-On start-up the API seeds roles, the admin login and reference data. Set
-`Database__ApplyMigrationsOnStartup=true` on the host (Render) to also apply migrations there.
+On start-up the API seeds roles, the admin login and reference data (and the demo account with
+`Seed:DemoData=true` + `Seed:DemoPassword`; see README). Set `Database__ApplyMigrationsOnStartup=true`
+(e.g. in the Docker `.env`) to also apply migrations on start-up.
 
 Docker (Phase 8) commands are added in that phase.
