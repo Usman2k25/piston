@@ -142,6 +142,17 @@ public sealed class DatabaseApiFactory : PistonApiFactory, IAsyncLifetime
         }
     }
 
+    /// <summary>A client signed in as the seeded test admin.</summary>
+    public async Task<HttpClient> CreateAdminClientAsync()
+    {
+        var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(AdminEmail, AdminPassword));
+        response.EnsureSuccessStatusCode();
+        var auth = (await response.Content.ReadFromJsonAsync<AuthResponse>(TestJson.Options))!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        return client;
+    }
+
     /// <summary>Registers a fresh owner and returns a client that sends their access token.</summary>
     public async Task<(HttpClient Client, AuthResponse Auth)> CreateOwnerClientAsync(string name)
     {

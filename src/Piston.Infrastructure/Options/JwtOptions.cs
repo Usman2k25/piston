@@ -25,4 +25,11 @@ public sealed class SeedOptions
     public string AdminEmail { get; set; } = string.Empty;
 
     public string AdminPassword { get; set; } = string.Empty;
+
+    /// <summary>Create the demo account (3 cars, about 6 months of history) on start-up. Off by default.</summary>
+    public bool DemoData { get; set; }
+
+    public string DemoEmail { get; set; } = "demo@piston.local";
+
+    public string DemoPassword { get; set; } = string.Empty;
 }

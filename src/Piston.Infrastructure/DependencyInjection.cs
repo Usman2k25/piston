@@ -110,12 +110,13 @@ public static class DependencyInjection
         services.AddSingleton<JwtTokenService>();
         services.AddScoped<IAuthService, IdentityAuthService>();
         services.AddScoped<DatabaseSeeder>();
+        services.AddScoped<DemoDataSeeder>();
 
         return services;
     }
 
     /// <summary>
-    /// Run at start-up: optionally applies pending migrations, then seeds roles, admin and reference data.
+    /// Run at start-up: optionally applies pending migrations, then seeds roles, admin and reference data, and the demo account when Seed:DemoData is on.
     /// </summary>
     public static async Task InitialiseDatabaseAsync(this IServiceProvider services, bool applyMigrations, CancellationToken cancellationToken = default)
     {
@@ -126,5 +127,6 @@ public static class DependencyInjection
         }
 
         await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync(cancellationToken); // only with Seed:DemoData=true
     }
 }
