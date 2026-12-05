@@ -18,6 +18,9 @@ public static class PistonTheme
     /// <summary>Grey shades for charts, darkest first (one per series).</summary>
     public static readonly string[] ChartGreys = ["#1D1D1F", "#636366", "#8E8E93", "#AEAEB2", "#C7C7CC", "#48484A", "#D1D1D6"];
 
+    /// <summary>The same idea for dark mode: lightest first so every bar shows on black.</summary>
+    public static readonly string[] ChartGreysDark = ["#F5F5F7", "#AEAEB2", "#8E8E93", "#636366", "#D1D1D6", "#48484A", "#C7C7CC"];
+
     public static MudTheme Create() => new()
     {
         PaletteLight = new PaletteLight

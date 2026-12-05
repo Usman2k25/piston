@@ -1,6 +1,6 @@
 html, body {
   margin: 0;
-  background: #F5F5F7;
+  background: var(--mud-palette-background, #F5F5F7);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI Variable Text", "Segoe UI", sans-serif;
 }
 

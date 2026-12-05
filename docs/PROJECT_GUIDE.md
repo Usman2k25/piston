@@ -396,3 +396,15 @@ dotnet run --project src/Piston.Mobile -f net10.0-windows10.0.19041.0
 10. **Where is the composition root?** `src/Piston.Api/Program.cs`.
 
 More questions and a demo script: `docs/VIVA.md`.
+
+---
+
+## 14. Screens
+
+| | |
+|---|---|
+| ![Dashboard](screenshots/02-dashboard.jpg) Dashboard | ![Live jobs](screenshots/03-dashboard-live-jobs.jpg) Live chip and background jobs (SignalR) |
+| ![My cars](screenshots/04-my-cars.jpg) My cars | ![Car detail](screenshots/05-car-detail.jpg) One car |
+| ![Rentals](screenshots/06-rentals.jpg) Rentals calendar | ![AI chat](screenshots/07-ai-chat.jpg) AI chat with a cited source |
+| ![Dark mode](screenshots/08-dark-mode.jpg) Dark mode | ![Swagger](screenshots/10-swagger.jpg) Swagger |
+| ![Database](screenshots/09-database.png) Supabase tables and row counts | ![Docker](screenshots/11-docker.png) Docker container on this PC |

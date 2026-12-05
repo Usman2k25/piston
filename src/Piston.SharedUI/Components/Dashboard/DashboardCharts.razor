@@ -1,4 +1,6 @@
 @* Monthly spend by category (stacked bars, last 6 months, all cars) and fuel economy per car (km/L). *@
+@implements IDisposable
+@inject ThemeState ThemeMode
 
 <MudGrid Spacing="3">
     <MudItem xs="12" lg="7">
@@ -12,7 +14,7 @@
             else
             {
                 <MudChart T="double" ChartType="ChartType.StackedBar" ChartSeries="_spendSeries" ChartLabels="_monthLabels"
-                          ChartOptions="_spendOptions" Width="100%" Height="300px" LegendPosition="Position.Bottom" />
+                          ChartOptions="SpendOptions" @key="ThemeMode.IsDark" Width="100%" Height="300px" LegendPosition="Position.Bottom" />
             }
         </MudPaper>
     </MudItem>
@@ -27,7 +29,7 @@
             else
             {
                 <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="_economySeries" ChartLabels="_carLabels"
-                          ChartOptions="_economyOptions" Width="100%" Height="300px" />
+                          ChartOptions="EconomyOptions" @key="ThemeMode.IsDark" Width="100%" Height="300px" />
                 <MudSimpleTable Dense Elevation="0" Class="mt-2">
                     <tbody>
                         @foreach (var e in Summary.FuelEconomy)
@@ -55,8 +57,17 @@
     private List<ChartSeries<double>> _economySeries = [];
     private string[] _carLabels = [];
 
-    private readonly StackedBarChartOptions _spendOptions = new() { ChartPalette = PistonTheme.ChartGreys, MaxNumYAxisTicks = 6, YAxisToStringFunc = v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}" };
-    private readonly BarChartOptions _economyOptions = new() { ShowLegend = false, ChartPalette = PistonTheme.ChartGreys };
+    private StackedBarChartOptions SpendOptions => new() { ChartPalette = Palette, MaxNumYAxisTicks = 6, YAxisToStringFunc = v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}" };
+    private BarChartOptions EconomyOptions => new() { ShowLegend = false, ChartPalette = Palette };
+
+    /// <summary>Dark bars on light paper, light bars on black.</summary>
+    private string[] Palette => ThemeMode.IsDark ? PistonTheme.ChartGreysDark : PistonTheme.ChartGreys;
+
+    protected override void OnInitialized() => ThemeMode.Changed += Redraw;
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ThemeMode.Changed -= Redraw;
 
     protected override void OnParametersSet()
     {

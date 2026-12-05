@@ -39,3 +39,5 @@ src/Piston.Api/wwwroot/*
 
 # Web PWA dev config holds only the local API URL (no secrets)
 !src/Piston.Web/wwwroot/appsettings.Development.json
+
+secrets-backup/
