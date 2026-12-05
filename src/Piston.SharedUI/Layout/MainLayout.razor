@@ -1,15 +1,17 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject NotificationService Live
 @inject SyncService Sync
+@inject ThemeState ThemeMode
 
-<MudThemeProvider Theme="_theme" @bind-IsDarkMode="_isDarkMode" />
+<MudThemeProvider Theme="_theme" IsDarkMode="ThemeMode.IsDark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
 <MudLayout>
     <MudAppBar Elevation="0" Dense="false">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
+        <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.Start"
                        OnClick="ToggleDrawer" aria-label="Toggle navigation" />
         <div class="piston-brand">
             <span class="piston-brand-mark" aria-hidden="true"></span>
@@ -17,10 +19,12 @@
         </div>
         <MudSpacer />
         <ApiStatusChip />
+        <MudTooltip Text="@(ThemeMode.IsDark ? "Light mode" : "Dark mode")">
+            <MudIconButton Icon="@(ThemeMode.IsDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+                           Color="Color.Inherit" OnClick="ThemeMode.Toggle"
+                           aria-label="Toggle light or dark theme" />
+        </MudTooltip>
         <UserMenu />
-        <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                       Color="Color.Inherit" OnClick="() => _isDarkMode = !_isDarkMode"
-                       aria-label="Toggle light or dark theme" />
     </MudAppBar>
 
     <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive">
@@ -37,7 +41,6 @@
 
 @code {
     private readonly MudTheme _theme = PistonTheme.Create();
-    private bool _isDarkMode = true;
     private bool _drawerOpen = true;
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
@@ -45,7 +48,10 @@
     /// <summary>Signed-in screens start the live connection and (on mobile) the offline sync once per app.</summary>
     protected override void OnInitialized()
     {
+        ThemeMode.Changed += StateHasChanged;
         Sync.Start();
         _ = Live.StartAsync(); // not awaited: the page renders while the connection is made
     }
+
+    public void Dispose() => ThemeMode.Changed -= StateHasChanged;
 }

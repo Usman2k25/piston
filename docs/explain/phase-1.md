@@ -7,7 +7,7 @@ An empty but correct skeleton that every later phase plugs into:
 - **One solution, nine projects** (`Piston.sln`), wired exactly by the dependency rule.
 - **A running API** with Swagger, a health check, ProblemDetails error handling, CORS for the
   local Web app, and the ability to serve the published PWA from the same URL.
-- **One shared UI** (MudBlazor, graphite + piston-orange) rendered by both the Web PWA and the
+- **One shared UI** (MudBlazor; first graphite + orange, restyled to black and white after v1.0) rendered by both the Web PWA and the
   MAUI app: app bar, navigation drawer, Dashboard, and placeholder pages for every section.
 - **A typed API client** used by both front ends.
 - **Four test projects** (26 tests), including tests that fail if anyone breaks the dependency rule.

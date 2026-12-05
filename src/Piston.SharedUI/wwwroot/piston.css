@@ -1,0 +1,97 @@
+/* Piston: black and white, Apple-style. Shared by the Web PWA and the Mobile app.
+   Colours come from the MudBlazor theme (PistonTheme.cs); this file only adds shape and spacing. */
+
+html, body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--mud-palette-background);
+}
+
+/* Frosted top bar with a hairline, like macOS / iOS. */
+.mud-appbar {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.mud-drawer {
+  border-right: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Cards: white on light grey, hairline border, soft corners. */
+.mud-paper-outlined {
+  border-color: var(--mud-palette-lines-default) !important;
+}
+
+.mud-card, .mud-paper {
+  border-radius: 14px;
+}
+
+/* Buttons: pill shaped, no shouting capitals. */
+.mud-button-root.mud-button {
+  border-radius: 980px;
+  padding-left: 18px;
+  padding-right: 18px;
+  box-shadow: none !important;
+}
+
+.mud-button-filled:hover {
+  opacity: .86;
+}
+
+/* Inputs: rounded boxes. */
+.mud-input-outlined-border {
+  border-radius: 10px !important;
+}
+
+/* Chips: quiet, small, rounded. */
+.mud-chip {
+  border-radius: 980px;
+  font-weight: 500;
+}
+
+/* Navigation: rounded highlight instead of a coloured bar. */
+.mud-nav-link {
+  border-radius: 10px;
+  margin: 1px 10px;
+  width: calc(100% - 20px);
+  min-height: 40px;
+}
+
+.mud-nav-link.active:not(.mud-nav-link-disabled) {
+  background-color: var(--mud-palette-primary) !important;
+  color: var(--mud-palette-primary-text) !important;
+  font-weight: 600;
+}
+
+.mud-nav-link.active:not(.mud-nav-link-disabled) .mud-nav-link-icon {
+  color: var(--mud-palette-primary-text) !important;
+}
+
+.piston-nav-section {
+  padding: 18px 22px 6px;
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--mud-palette-text-secondary);
+}
+
+/* Tables: no heavy header, hairline rows. */
+.mud-table-head .mud-table-cell {
+  font-weight: 600;
+  color: var(--mud-palette-text-secondary);
+  font-size: .8rem;
+}
+
+/* Tabs: underline in the text colour. */
+.mud-tab-slider {
+  background: var(--mud-palette-text-primary) !important;
+}
+
+/* Bigger tap targets on phones. */
+@media (max-width: 600px) {
+  .mud-button-root.mud-button { min-height: 44px; }
+  .mud-nav-link { min-height: 46px; }
+  .mud-container { padding-left: 12px; padding-right: 12px; }
+}

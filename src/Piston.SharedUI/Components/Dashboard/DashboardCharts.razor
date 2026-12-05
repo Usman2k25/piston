@@ -55,8 +55,8 @@
     private List<ChartSeries<double>> _economySeries = [];
     private string[] _carLabels = [];
 
-    private readonly StackedBarChartOptions _spendOptions = new() { MaxNumYAxisTicks = 6, YAxisToStringFunc = v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}" };
-    private readonly BarChartOptions _economyOptions = new() { ShowLegend = false };
+    private readonly StackedBarChartOptions _spendOptions = new() { ChartPalette = PistonTheme.ChartGreys, MaxNumYAxisTicks = 6, YAxisToStringFunc = v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}" };
+    private readonly BarChartOptions _economyOptions = new() { ShowLegend = false, ChartPalette = PistonTheme.ChartGreys };
 
     protected override void OnParametersSet()
     {

@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
         services.AddAuthorizationCore();
         services.AddCascadingAuthenticationState();
         services.AddScoped<AuthenticationStateProvider, PistonAuthStateProvider>();
+        services.AddScoped<Theme.ThemeState>();
         return services;
     }
 }

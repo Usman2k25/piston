@@ -1,7 +1,8 @@
 @* Layout for pages anyone can open without signing in (the buyer's passport view). No navigation, no account menu. *@
 @inherits LayoutComponentBase
+@inject ThemeState ThemeMode
 
-<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudThemeProvider Theme="_theme" IsDarkMode="ThemeMode.IsDark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />

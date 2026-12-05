@@ -1,7 +1,8 @@
 @* Centred card layout for the sign-in and sign-up pages (no navigation drawer). *@
 @inherits LayoutComponentBase
+@inject ThemeState ThemeMode
 
-<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudThemeProvider Theme="_theme" IsDarkMode="ThemeMode.IsDark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />

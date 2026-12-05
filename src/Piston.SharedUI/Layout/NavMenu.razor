@@ -1,15 +1,24 @@
-<MudNavMenu Color="Color.Primary" Class="pt-4">
+@* Side navigation, grouped the way people think about the app: my cars, my business, and admin tools. *@
+<MudNavMenu Class="pt-2 pb-4">
+    <div class="piston-nav-section">Overview</div>
     <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SpaceDashboard">Dashboard</MudNavLink>
-    <MudNavLink Href="vehicles" Icon="@Icons.Material.Outlined.DirectionsCar">Vehicles</MudNavLink>
+    <MudNavLink Href="ai" Icon="@Icons.Material.Outlined.AutoAwesome">Ask Piston AI</MudNavLink>
+
+    <div class="piston-nav-section">Garage</div>
+    <MudNavLink Href="vehicles" Icon="@Icons.Material.Outlined.DirectionsCar">My cars</MudNavLink>
+    <MudNavLink Href="passports" Icon="@Icons.Material.Outlined.QrCode2">Passports</MudNavLink>
+
+    <div class="piston-nav-section">Business</div>
     <MudNavLink Href="rentals" Icon="@Icons.Material.Outlined.EventAvailable">Rentals</MudNavLink>
     <MudNavLink Href="customers" Icon="@Icons.Material.Outlined.People">Customers</MudNavLink>
-    <MudNavLink Href="passports" Icon="@Icons.Material.Outlined.QrCode2">Passports</MudNavLink>
-    <MudNavLink Href="ai" Icon="@Icons.Material.Outlined.AutoAwesome">AI Assistant</MudNavLink>
-    <MudDivider Class="my-2" />
+
     <AuthorizeView Roles="Admin">
+        <div class="piston-nav-section">Admin</div>
         <MudNavLink Href="admin/users" Icon="@Icons.Material.Outlined.ManageAccounts">Users</MudNavLink>
         <MudNavLink Href="admin/reference" Icon="@Icons.Material.Outlined.Tune">Reference data</MudNavLink>
         <MudNavLink Href="admin/knowledge" Icon="@Icons.Material.Outlined.LibraryBooks">AI knowledge</MudNavLink>
     </AuthorizeView>
+
+    <div class="piston-nav-section">You</div>
     <MudNavLink Href="settings" Icon="@Icons.Material.Outlined.Settings">Settings</MudNavLink>
 </MudNavMenu>

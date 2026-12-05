@@ -1,7 +1,7 @@
 html, body {
   margin: 0;
-  background: #1C1F23;
-  font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: #F5F5F7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI Variable Text", "Segoe UI", sans-serif;
 }
 
 /* Blazor focuses the page heading after navigation (for screen readers); hide the outline. */
@@ -20,14 +20,14 @@ h1:focus {
     position: sticky;
     top: 0;
     height: env(safe-area-inset-top);
-    background-color: #16181B;
+    background-color: #FFFFFF;
     width: 100%;
     z-index: 1;
   }
 }
 
 #blazor-error-ui {
-  background: #F85149;
+  background: #D70015;
   color: #fff;
   bottom: 0;
   display: none;

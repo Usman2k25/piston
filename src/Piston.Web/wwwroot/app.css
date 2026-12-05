@@ -1,7 +1,7 @@
 html, body {
   margin: 0;
-  background: #1C1F23;
-  font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: #F5F5F7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI Variable Text", "Segoe UI", sans-serif;
 }
 
 /* Blazor focuses the page heading after navigation (for screen readers); hide the outline. */
@@ -17,14 +17,14 @@ h1:focus {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  color: #A9B0B8;
+  color: #6E6E73;
 }
 
 .boot-mark {
   width: 28px;
   height: 34px;
   border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(#F26B1D 0 55%, transparent 55% 62%, #F26B1D 62% 70%, transparent 70% 76%, #F26B1D 76% 84%, transparent 84%);
+  background: linear-gradient(#1D1D1F 0 55%, transparent 55% 62%, #1D1D1F 62% 70%, transparent 70% 76%, #1D1D1F 76% 84%, transparent 84%);
   animation: boot-pulse 1s ease-in-out infinite alternate;
 }
 
@@ -34,7 +34,7 @@ h1:focus {
 }
 
 #blazor-error-ui {
-  background: #F85149;
+  background: #D70015;
   color: #fff;
   bottom: 0;
   display: none;

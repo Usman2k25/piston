@@ -138,6 +138,7 @@ Details, evidence and the DNS fix: `docs/explain/phase-8.md`.
 
 | File | What |
 |---|---|
+| `docs/PROJECT_GUIDE.md` | **Start here.** The whole project in plain English, mapped to the assignment, with screenshots |
 | `docs/ARCHITECTURE.md` | Layers, dependency rule, SOLID, request flow |
 | `docs/ERD.md` | Database diagram |
 | `docs/API.md` | Every endpoint (regenerate with `scripts/generate-api-docs.ps1` while the API runs) |

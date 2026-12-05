@@ -7,6 +7,6 @@
 }
 
 .piston-avatar-button:focus-visible {
-  outline: 2px solid #F26B1D;
+  outline: 2px solid currentColor;
   outline-offset: 2px;
 }
