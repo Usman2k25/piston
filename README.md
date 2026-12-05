@@ -138,6 +138,7 @@ Details, evidence and the DNS fix: `docs/explain/phase-8.md`.
 
 | File | What |
 |---|---|
+| `docs/Piston-Project-Documentation.docx` | **The Word document.** Full project documentation with diagrams, exact run commands and where to find everything |
 | `docs/PROJECT_GUIDE.md` | **Start here.** The whole project in plain English, mapped to the assignment, with screenshots |
 | `docs/ARCHITECTURE.md` | Layers, dependency rule, SOLID, request flow |
 | `docs/ERD.md` | Database diagram |
