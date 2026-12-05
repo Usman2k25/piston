@@ -34,7 +34,11 @@ so an agent can run it as-is in **PowerShell on Windows**.
    - `models/all-MiniLM-L6-v2/` – the AI embedding model (so you don't need to download it)
    - `publish/windows/` and `publish/android/` – ready-built apps (optional)
    - `.env` – **the real secrets** (database, Supabase, Groq, JWT). Treat it like a password.
-   - `secrets-backup/secrets.json` – the same secrets in .NET user-secrets format.
+   - `secrets-backup/` – everything private, see its `README.txt`:
+     - `secrets.json` – the same secrets in .NET user-secrets format
+     - `docker-daemon.json` – Docker engine settings with the DNS fix
+     - `shots-account-password.txt` – login for the sample account `shots@piston.local`
+     - `piston-api-image.tar` – the ready Docker image (skip the build: `docker load -i secrets-backup\piston-api-image.tar`)
 
 ---
 
