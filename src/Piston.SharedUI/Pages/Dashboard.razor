@@ -3,6 +3,10 @@
 @inject DashboardApiClient DashboardApi
 @inject VehiclesApiClient VehiclesApi
 @inject NotificationService Live
+@inject BookingsApiClient BookingsApi
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
 
 <PageTitle>Dashboard · Piston</PageTitle>
 
@@ -59,12 +63,39 @@
         <MudGrid Spacing="3">
             <MudItem xs="12" md="6">
                 <MudPaper Outlined Class="pa-4" Style="height:100%">
+                    <MudText Typo="Typo.h6">Rental requests</MudText>
+                    @if (_requests.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">No requests waiting.</MudText>
+                    }
+                    else
+                    {
+                        <MudList T="string" Dense>
+                            @foreach (var r in _requests.Take(6))
+                            {
+                                <MudListItem T="string">
+                                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+                                        <div>
+                                            <MudText Typo="Typo.body2"><b>@r.CustomerName</b> · @r.VehicleName</MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Fmt.Date(r.StartDate) to @Fmt.Date(r.EndDate) · @Fmt.Pkr(r.TotalAmount)</MudText>
+                                        </div>
+                                        <MudStack Row Spacing="1">
+                                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="() => DecideAsync(r, true)">Approve</MudButton>
+                                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DecideAsync(r, false)">Decline</MudButton>
+                                        </MudStack>
+                                    </MudStack>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudPaper Outlined Class="pa-4" Style="height:100%">
                     <MudText Typo="Typo.h6">Upcoming maintenance</MudText>
                     @if (_summary.Maintenance.Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
-                            Nothing due. Reminders come from service intervals you have confirmed for each car.
-                        </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">Nothing due.</MudText>
                     }
                     else
                     {
@@ -81,9 +112,6 @@
                     }
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" md="6">
-                <JobDemoCard />
-            </MudItem>
         </MudGrid>
 
         <DashboardRecordsTable @ref="_table" Vehicles="_vehicles" />
@@ -96,6 +124,7 @@
     private DashboardSummaryResponse? _summary;
     private IReadOnlyList<VehicleResponse> _vehicles = [];
     private DashboardRecordsTable? _table;
+    private IReadOnlyList<BookingResponse> _requests = [];
     private string? _error;
     private int _liveUpdates;
     private CancellationTokenSource? _pending;
@@ -106,6 +135,13 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        if (auth.User.IsInRole("Customer"))
+        {
+            Navigation.NavigateTo("browse", replace: true);
+            return;
+        }
+
         Live.DashboardChanged += OnDashboardChanged;
         Live.RecordSynced += OnRecordSynced;
         Live.Reconnected += OnReconnected;
@@ -118,6 +154,7 @@
         {
             _summary = await DashboardApi.GetSummaryAsync();
             _vehicles = await VehiclesApi.ListAsync();
+            _requests = (await BookingsApi.ListAsync()).Where(b => b.Status == BookingStatus.Requested).OrderBy(b => b.StartDate).ToList();
             _error = null;
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
@@ -158,6 +195,28 @@
 
             StateHasChanged();
         });
+    }
+
+    private async Task DecideAsync(BookingResponse booking, bool approve)
+    {
+        try
+        {
+            if (approve)
+            {
+                await BookingsApi.ConfirmAsync(booking.Id);
+            }
+            else
+            {
+                await BookingsApi.CancelAsync(booking.Id);
+            }
+
+            Snackbar.Add(approve ? "Request approved." : "Request declined.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
     }
 
     private static string Due(MaintenanceAlertResponse m) => m.State switch

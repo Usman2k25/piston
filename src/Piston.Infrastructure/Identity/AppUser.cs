@@ -20,6 +20,12 @@ public sealed class AppUser : IdentityUser<Guid>
 
     public bool IsReseller { get; set; }
 
+    public string? Phone { get; set; }
+
+    public string? Cnic { get; set; }
+
+    public string? LicenceNo { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

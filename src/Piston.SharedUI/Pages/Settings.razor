@@ -21,14 +21,33 @@
         <MudForm @ref="_form" @bind-IsValid="_valid">
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="6">
-                    <MudTextField T="string" Label="Display name" @bind-Value="_name" Required RequiredError="Enter a name." MaxLength="100" Variant="Variant.Outlined" />
+                    <MudTextField T="string" Label="Full name" @bind-Value="_name" Required RequiredError="Enter a name." MaxLength="100" Variant="Variant.Outlined" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField T="string" Label="City (optional)" @bind-Value="_city" MaxLength="60" Variant="Variant.Outlined" />
+                    <MudSelect T="string" Label="City" @bind-Value="_city" Variant="Variant.Outlined" Clearable>
+                        @foreach (var city in Lists.Cities)
+                        {
+                            <MudSelectItem T="string" Value="@city">@city</MudSelectItem>
+                        }
+                    </MudSelect>
                 </MudItem>
-                <MudItem xs="12">
-                    <MudSwitch T="bool" @bind-Value="_isReseller" Color="Color.Primary" Label="I buy and sell cars (reseller)" />
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="Mobile number" @bind-Value="_phone" Mask="Lists.PhoneMask" Placeholder="0300-1234567" Variant="Variant.Outlined"
+                                  Validation="@((Func<string?, string?>)(v => string.IsNullOrWhiteSpace(v) || System.Text.RegularExpressions.Regex.IsMatch(v, @"^03\d{2}-\d{7}$") ? null : "Enter a valid mobile number."))" />
                 </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="CNIC" @bind-Value="_cnic" Mask="Lists.CnicMask" Placeholder="35202-1234567-1" Variant="Variant.Outlined"
+                                  Validation="@((Func<string?, string?>)(v => string.IsNullOrWhiteSpace(v) || System.Text.RegularExpressions.Regex.IsMatch(v, @"^[1-7]\d{4}-\d{7}-\d$") ? null : "Enter a valid 13-digit CNIC."))" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" Label="Driving licence number" @bind-Value="_licence" MaxLength="25" Variant="Variant.Outlined"
+                                  Validation="@((Func<string?, string?>)(v => string.IsNullOrWhiteSpace(v) || System.Text.RegularExpressions.Regex.IsMatch(v.Trim(), @"^[A-Za-z0-9][A-Za-z0-9\-/ ]{4,24}$") ? null : "Use 5-25 letters and digits."))" />
+                </MudItem>
+                <AuthorizeView Roles="Owner">
+                    <MudItem xs="12">
+                        <MudSwitch T="bool" @bind-Value="_isReseller" Color="Color.Primary" Label="I also buy and sell cars" />
+                    </MudItem>
+                </AuthorizeView>
             </MudGrid>
         </MudForm>
         <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_valid || _saving)" OnClick="SaveProfileAsync">
@@ -37,6 +56,7 @@
     </MudPaper>
 
     @* ---- Connection and AI ---- *@
+    <AuthorizeView Roles="Owner,Admin">
     <MudPaper Outlined Class="pa-4">
         <MudText Typo="Typo.h6" Class="mb-2">Server and AI</MudText>
         <MudSimpleTable Dense Elevation="0">
@@ -65,10 +85,6 @@
         @if (Server.CanChange)
         {
             <MudText Typo="Typo.subtitle2" Class="mt-4">API server address</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-                To use the app on a phone, run the API on the laptop with the "lan" profile and enter the laptop's Wi-Fi address,
-                for example http://192.168.1.20:5080. The new address is used after the app is restarted.
-            </MudText>
             <MudStack Row Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                 <MudTextField T="string" Label="Address" @bind-Value="_address" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:280px" />
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveAddress">Save</MudButton>
@@ -76,6 +92,7 @@
             </MudStack>
         }
     </MudPaper>
+    </AuthorizeView>
 
     @* ---- This device ---- *@
     @if (LocalStore.IsPersistent)
@@ -102,6 +119,9 @@
     private bool _saving;
     private string? _name;
     private string? _city;
+    private string? _phone;
+    private string? _cnic;
+    private string? _licence;
     private bool _isReseller;
     private string? _address;
     private ApiInfoResponse? _info;
@@ -112,14 +132,14 @@
         _address = Server.Current.ToString();
         if (Session.User is { } user)
         {
-            (_name, _city, _isReseller) = (user.DisplayName, user.City, user.IsReseller);
+            (_name, _city, _isReseller, _phone, _cnic, _licence) = (user.DisplayName, user.City, user.IsReseller, user.Phone, user.Cnic, user.LicenceNo);
         }
 
         try
         {
             // Fresh copy from the server (another device may have changed it).
             var me = await AccountApi.GetMeAsync();
-            (_name, _city, _isReseller) = (me.DisplayName, me.City, me.IsReseller);
+            (_name, _city, _isReseller, _phone, _cnic, _licence) = (me.DisplayName, me.City, me.IsReseller, me.Phone, me.Cnic, me.LicenceNo);
             _info = await SystemApi.GetInfoAsync();
             _ai = await AiApi.GetStatusAsync();
         }
@@ -143,7 +163,7 @@
         _saving = true;
         try
         {
-            var updated = await AccountApi.UpdateMeAsync(new UpdateProfileRequest(_name ?? string.Empty, _city, _isReseller));
+            var updated = await AccountApi.UpdateMeAsync(new UpdateProfileRequest(_name ?? string.Empty, _city, _isReseller, _phone, _cnic, _licence));
             await Session.UpdateUserAsync(updated);
             Snackbar.Add("Profile saved.", Severity.Success);
         }

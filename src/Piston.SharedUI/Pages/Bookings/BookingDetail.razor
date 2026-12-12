@@ -89,7 +89,6 @@ else
                         <MudTextField T="string" Label="@(h.IsReturn ? "Damage / notes on return" : "Condition notes")" @bind-Value="h.Notes" Lines="2" Variant="Variant.Outlined" />
                     </MudItem>
                 </MudGrid>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">The reading is added to the car's odometer history. Add photos below.</MudText>
                 <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
                     <MudButton OnClick="() => _handOver = null">Cancel</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveHandOverAsync" Disabled="_busy">@(h.IsReturn ? "Record return" : "Record check-out")</MudButton>

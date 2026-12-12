@@ -1,0 +1,173 @@
+@page "/my-bookings/{Id:guid}"
+@attribute [Authorize(Roles = "Customer")]
+@inject PortalApiClient Portal
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<PageTitle>Booking · Piston</PageTitle>
+
+@if (_error is not null && _b is null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    <MudButton Href="my-bookings" Class="mt-3" StartIcon="@Icons.Material.Filled.ArrowBack">Back to my bookings</MudButton>
+}
+else if (_b is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var b = _b.Booking;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="my-bookings" aria-label="Back to my bookings" />
+                <div>
+                    <MudText Typo="Typo.h4" HtmlTag="h1">@b.VehicleName</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@Fmt.Date(b.StartDate) to @Fmt.Date(b.EndDate) · @b.Days day@(b.Days == 1 ? "" : "s")</MudText>
+                </div>
+                <MudChip T="string" Color="@Fmt.BookingColor(b.Status)" Class="ml-2">@Fmt.Words(b.Status)</MudChip>
+            </MudStack>
+            <MudStack Row Spacing="1">
+                @if (_b.CanPay && !_paying)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Payment" OnClick="() => _paying = true">Pay @Fmt.Pkr(_b.AmountDueNow)</MudButton>
+                }
+                @if (_b.CanCancel)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="CancelAsync" Disabled="_busy">Cancel booking</MudButton>
+                }
+            </MudStack>
+        </MudStack>
+
+        @if (b.Status == BookingStatus.Requested)
+        {
+            <MudAlert Severity="Severity.Info">Waiting for @_b.OwnerName to approve your request. You can pay once it is approved.</MudAlert>
+        }
+        else if (b.Status == BookingStatus.Confirmed && _b.CanPay)
+        {
+            <MudAlert Severity="Severity.Success">Approved. Pay the deposit and rent to secure the car.</MudAlert>
+        }
+
+        @if (_paying)
+        {
+            <PayPanel Booking="_b" OnPaid="PaidAsync" OnCancel="() => { _paying = false; return Task.CompletedTask; }" />
+        }
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="5">
+                <MudPaper Outlined Class="overflow-hidden">
+                    <VehiclePhoto Url="@_b.PhotoUrl" Height="240" />
+                    <div class="pa-4">
+                        <MudText Typo="Typo.body2">Owner: @_b.OwnerName@(_b.OwnerPhone is null ? "" : " · " + _b.OwnerPhone)</MudText>
+                        @if (b.RegistrationNo is not null)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Registration @b.RegistrationNo</MudText>
+                        }
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="7">
+                <MudPaper Outlined Class="pa-4">
+                    <MudText Typo="Typo.h6" Class="mb-2">Amounts</MudText>
+                    <MudSimpleTable Dense Elevation="0">
+                        <tbody>
+                            <tr><td>Rent (@b.Days × @Fmt.Pkr(b.DailyRate))</td><td class="text-right">@Fmt.Pkr(b.DailyRate * b.Days)</td></tr>
+                            @if (b.ExtraCharges > 0)
+                            {
+                                <tr><td>Extra charges</td><td class="text-right">@Fmt.Pkr(b.ExtraCharges)</td></tr>
+                            }
+                            <tr><td>Refundable deposit</td><td class="text-right">@Fmt.Pkr(b.Deposit)</td></tr>
+                            <tr><td>Paid so far</td><td class="text-right">@Fmt.Pkr(b.Payments.Where(p => p.Kind != PaymentKind.Refund).Sum(p => p.Amount))</td></tr>
+                            <tr><td><b>Still to pay</b></td><td class="text-right"><b>@Fmt.Pkr(_b.AmountDueNow)</b></td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+
+                <MudPaper Outlined Class="pa-4 mt-3">
+                    <MudText Typo="Typo.h6" Class="mb-2">Payments</MudText>
+                    @if (b.Payments.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">No payments yet.</MudText>
+                    }
+                    else
+                    {
+                        <MudTable Items="b.Payments.OrderByDescending(p => p.Date)" Dense Elevation="0" Hover>
+                            <HeaderContent>
+                                <MudTh>Date</MudTh><MudTh>For</MudTh><MudTh>Method</MudTh><MudTh>Reference</MudTh><MudTh Style="text-align:right">Amount</MudTh><MudTh></MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@Fmt.Date(context.Date)</MudTd>
+                                <MudTd>@Fmt.Words(context.Kind)</MudTd>
+                                <MudTd>@Fmt.Words(context.Method)</MudTd>
+                                <MudTd>@(context.Reference ?? "—")</MudTd>
+                                <MudTd Style="text-align:right">@(context.Kind == PaymentKind.Refund ? "-" : "")@Fmt.Pkr(context.Amount)</MudTd>
+                                <MudTd><MudButton Size="Size.Small" StartIcon="@Icons.Material.Outlined.Receipt" OnClick="() => ReceiptAsync(context)">Receipt</MudButton></MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private MyBookingResponse? _b;
+    private string? _error;
+    private bool _busy;
+    private bool _paying;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _b = await Portal.BookingAsync(Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private Task PaidAsync(MyBookingResponse updated)
+    {
+        _b = updated;
+        _paying = false;
+        Snackbar.Add("Payment received. Your receipt is ready below.", Severity.Success);
+        return Task.CompletedTask;
+    }
+
+    private async Task CancelAsync()
+    {
+        _busy = true;
+        try
+        {
+            _b = await Portal.CancelAsync(Id);
+            Snackbar.Add("Booking cancelled. Anything you paid is refunded.", Severity.Info);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ReceiptAsync(PaymentResponse payment)
+    {
+        try
+        {
+            var link = await Portal.ReceiptAsync(Id, payment.Id);
+            await JS.InvokeVoidAsync("open", link.Url, "_blank", "noopener");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+}

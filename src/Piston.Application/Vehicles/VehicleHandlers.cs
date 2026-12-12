@@ -18,7 +18,7 @@ public abstract class VehicleFieldsValidator<T> : AbstractValidator<T>
         RuleFor(x => x.Model).NotEmpty().MaximumLength(60);
         RuleFor(x => x.Year).InclusiveBetween(Vehicle.OldestYear, clock.Today.Year + 1);
         RuleFor(x => x.Variant).MaximumLength(60);
-        RuleFor(x => x.RegistrationNo).MaximumLength(20);
+        RuleFor(x => x.RegistrationNo).MaximumLength(20).PkPlate().When(x => !string.IsNullOrWhiteSpace(x.RegistrationNo));
         RuleFor(x => x.Colour).MaximumLength(40);
         RuleFor(x => x.FuelType).IsInEnum();
         RuleFor(x => x.Transmission).IsInEnum();
@@ -82,7 +82,7 @@ public sealed class CreateVehicleHandler(
             command.Transmission,
             Kilometres.Of(command.CurrentOdometerKm),
             command.Variant,
-            command.RegistrationNo,
+            PkFormats.NormalisePlate(command.RegistrationNo) ?? command.RegistrationNo,
             command.Colour);
 
         if (command is { PurchasePrice: { } price, PurchaseDate: { } date })
@@ -125,7 +125,7 @@ public sealed class UpdateVehicleHandler(
 
         var now = clock.UtcNow;
         vehicle.UpdateDetails(command.Make, command.Model, command.Year, command.FuelType, command.Transmission,
-            command.Variant, command.RegistrationNo, command.Colour, now);
+            command.Variant, PkFormats.NormalisePlate(command.RegistrationNo) ?? command.RegistrationNo, command.Colour, now);
         if (command is { PurchasePrice: { } price, PurchaseDate: { } date })
         {
             vehicle.RecordPurchase(Money.Of(price), date, command.PurchasedFrom, now);

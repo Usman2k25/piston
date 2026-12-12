@@ -7,6 +7,9 @@ public enum PaymentMethod
     Cash,
     BankTransfer,
     Other,
+    Card,
+    JazzCash,
+    Easypaisa,
 }
 
 /// <summary>What a payment is for. Deposits are held (not income); refunds reduce income.</summary>
@@ -18,7 +21,7 @@ public enum PaymentKind
     Refund,
 }
 
-/// <summary>Money received (or refunded) on a booking. Recorded by hand; there are no online payments.</summary>
+/// <summary>Money received (or refunded) on a booking. Recorded by hand by the owner, or paid online by the customer (mock gateway).</summary>
 public sealed class RentalPayment : Entity
 {
     private RentalPayment()

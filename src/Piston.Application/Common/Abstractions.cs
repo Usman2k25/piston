@@ -45,3 +45,17 @@ public interface IAuditLog
 {
     void Record(string entityType, Guid entityId, string action, Guid? vehicleId = null);
 }
+
+/// <summary>What the mock payment gateway is asked to charge.</summary>
+public sealed record GatewayCharge(Piston.Domain.Rentals.PaymentMethod Method, decimal Amount, string Payer, string? CardLast4, string? WalletNumber);
+
+public sealed record GatewayResult(bool Approved, string Reference, string? Message);
+
+/// <summary>
+/// Port for taking an online payment. The only implementation is a mock (no real money moves): it approves
+/// everything except the test card 4000 0000 0000 0002 and wallet numbers ending in 0000.
+/// </summary>
+public interface IPaymentGateway
+{
+    Task<GatewayResult> ChargeAsync(GatewayCharge charge, CancellationToken cancellationToken = default);
+}

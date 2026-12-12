@@ -10,12 +10,10 @@ public abstract class CustomerFieldsValidator<T> : AbstractValidator<T>
 {
     protected CustomerFieldsValidator()
     {
-        RuleFor(x => x.FullName).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Phone).NotEmpty().MaximumLength(30)
-            .Matches(@"^[0-9+\-\s()]{7,30}$").WithMessage("Enter a phone number (digits, spaces, + or -).");
-        RuleFor(x => x.Cnic).Matches(@"^\d{5}-?\d{7}-?\d$").When(x => !string.IsNullOrWhiteSpace(x.Cnic))
-            .WithMessage("CNIC has 13 digits, e.g. 35202-1234567-1.");
-        RuleFor(x => x.LicenceNo).MaximumLength(40);
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(120).PkName();
+        RuleFor(x => x.Phone).NotEmpty().PkPhone();
+        RuleFor(x => x.Cnic).PkCnic().When(x => !string.IsNullOrWhiteSpace(x.Cnic));
+        RuleFor(x => x.LicenceNo).PkLicence().When(x => !string.IsNullOrWhiteSpace(x.LicenceNo));
         RuleFor(x => x.Notes).MaximumLength(2000);
     }
 }
@@ -39,7 +37,7 @@ public sealed class CreateCustomerHandler(
             return error;
         }
 
-        var customer = new Customer(currentUser.UserId, c.FullName, c.Phone, c.Cnic, c.LicenceNo, c.Notes);
+        var customer = new Customer(currentUser.UserId, c.FullName, PkFormats.NormalisePhone(c.Phone) ?? c.Phone, PkFormats.NormaliseCnic(c.Cnic) ?? c.Cnic, c.LicenceNo, c.Notes);
         rentals.Add(customer);
         audit.Record(nameof(Customer), customer.Id, "Created");
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -68,7 +66,7 @@ public sealed class UpdateCustomerHandler(
             return Error.NotFound("Customer");
         }
 
-        customer.Update(c.FullName, c.Phone, c.Cnic, c.LicenceNo, c.Notes, clock.UtcNow);
+        customer.Update(c.FullName, PkFormats.NormalisePhone(c.Phone) ?? c.Phone, PkFormats.NormaliseCnic(c.Cnic) ?? c.Cnic, c.LicenceNo, c.Notes, clock.UtcNow);
         audit.Record(nameof(Customer), customer.Id, "Updated");
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return CustomerDto.From(customer);
@@ -143,8 +141,8 @@ public sealed class SetRentalSettingsValidator : AbstractValidator<SetRentalSett
 {
     public SetRentalSettingsValidator()
     {
-        RuleFor(x => x.DailyRate).GreaterThan(0);
-        RuleFor(x => x.Deposit).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.DailyRate).InclusiveBetween(500, 500_000).WithMessage("Daily rate must be between Rs 500 and Rs 500,000.");
+        RuleFor(x => x.Deposit).InclusiveBetween(0, 5_000_000);
         RuleFor(x => x.MinDays).InclusiveBetween(1, 90);
         RuleFor(x => x.Terms).MaximumLength(4000);
     }

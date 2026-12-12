@@ -9,6 +9,10 @@ public interface IPdfGenerator
     byte[] RentalAgreement(RentalAgreementModel model);
 
     byte[] Passport(PassportPdfModel model);
+
+    byte[] Receipt(ReceiptModel model);
+
+    byte[] Statement(StatementModel model);
 }
 
 /// <summary>Makes a QR code picture (PNG) of a piece of text, e.g. a passport link.</summary>

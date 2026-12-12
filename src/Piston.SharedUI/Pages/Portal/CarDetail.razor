@@ -1,0 +1,159 @@
+@page "/browse/{Id:guid}"
+@attribute [Authorize(Roles = "Customer")]
+@inject PortalApiClient Portal
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_car?.Name ?? "Car") · Piston</PageTitle>
+
+@if (_error is not null && _car is null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    <MudButton Href="browse" Class="mt-3" StartIcon="@Icons.Material.Filled.ArrowBack">Back to cars</MudButton>
+}
+else if (_car is null)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else
+{
+    var car = _car;
+    <MudStack Spacing="3">
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="browse" aria-label="Back to cars" />
+            <MudText Typo="Typo.h4" HtmlTag="h1">@car.Name</MudText>
+        </MudStack>
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="7">
+                <MudPaper Outlined Class="overflow-hidden">
+                    <VehiclePhoto Url="@car.PhotoUrl" Height="380" />
+                </MudPaper>
+                <MudPaper Outlined Class="pa-4 mt-3">
+                    <MudSimpleTable Dense Elevation="0">
+                        <tbody>
+                            <tr><td>Make and model</td><td>@car.Make @car.Model @car.Variant</td></tr>
+                            <tr><td>Year</td><td>@car.Year</td></tr>
+                            <tr><td>Colour</td><td>@(car.Colour ?? "—")</td></tr>
+                            <tr><td>Fuel</td><td>@car.FuelType</td></tr>
+                            <tr><td>Transmission</td><td>@car.Transmission</td></tr>
+                            <tr><td>Driven</td><td>@Fmt.Km(car.OdometerKm)</td></tr>
+                            <tr><td>Rented out by</td><td>@car.OwnerName@(car.OwnerCity is null ? "" : ", " + car.OwnerCity)@(car.OwnerPhone is null ? "" : " · " + car.OwnerPhone)</td></tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+                @if (!string.IsNullOrWhiteSpace(car.Terms))
+                {
+                    <MudPaper Outlined Class="pa-4 mt-3">
+                        <MudText Typo="Typo.subtitle1">Rental terms</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@car.Terms</MudText>
+                    </MudPaper>
+                }
+            </MudItem>
+
+            <MudItem xs="12" md="5">
+                <MudPaper Outlined Class="pa-4">
+                    <MudText Typo="Typo.h5" Color="Color.Primary">@Fmt.Pkr(car.DailyRate) <MudText Typo="Typo.caption" HtmlTag="span" Color="Color.Secondary">per day</MudText></MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">Refundable deposit @Fmt.Pkr(car.Deposit) · minimum @car.MinDays day@(car.MinDays == 1 ? "" : "s")</MudText>
+
+                    <MudStack Spacing="2">
+                        <MudDatePicker Label="Pick-up date" Date="_start" DateChanged="d => { _start = d; if (_end is null || _end <= d) { _end = d?.AddDays(car.MinDays); } }"
+                                       MinDate="DateTime.Today" Variant="Variant.Outlined" Editable="false"
+                                       IsDateDisabledFunc="IsBlocked" />
+                        <MudDatePicker Label="Return date" @bind-Date="_end" MinDate="@(_start?.AddDays(car.MinDays) ?? DateTime.Today.AddDays(1))"
+                                       Variant="Variant.Outlined" Editable="false" IsDateDisabledFunc="IsBlocked" />
+
+                        @if (Days > 0)
+                        {
+                            <MudSimpleTable Dense Elevation="0">
+                                <tbody>
+                                    <tr><td>@Days day@(Days == 1 ? "" : "s") × @Fmt.Pkr(car.DailyRate)</td><td class="text-right">@Fmt.Pkr(Days * car.DailyRate)</td></tr>
+                                    <tr><td>Deposit (refunded after return)</td><td class="text-right">@Fmt.Pkr(car.Deposit)</td></tr>
+                                    <tr><td><b>Pay in total</b></td><td class="text-right"><b>@Fmt.Pkr(Days * car.DailyRate + car.Deposit)</b></td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @if (_error is not null)
+                        {
+                            <MudAlert Severity="Severity.Error" Dense>@_error</MudAlert>
+                        }
+
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Disabled="@(Days < car.MinDays || _busy)" OnClick="RequestAsync" FullWidth>
+                            @(_busy ? "Sending…" : "Send rental request")
+                        </MudButton>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">You pay after the owner approves your request.</MudText>
+                    </MudStack>
+
+                    @if (car.Blocked.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mt-4">Already booked</MudText>
+                        @foreach (var b in car.Blocked.Where(b => b.EndDate >= Fmt.Today).Take(6))
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@Fmt.Date(b.StartDate) to @Fmt.Date(b.EndDate)</MudText>
+                        }
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private RentableCarResponse? _car;
+    private DateTime? _start;
+    private DateTime? _end;
+    private string? _error;
+    private bool _busy;
+
+    private int Days => _start is { } s && _end is { } e ? Math.Max(0, (e.Date - s.Date).Days) : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _car = await Portal.CarAsync(Id);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private bool IsBlocked(DateTime day)
+    {
+        var d = DateOnly.FromDateTime(day);
+        return _car!.Blocked.Any(b => d >= b.StartDate && d < b.EndDate);
+    }
+
+    private async Task RequestAsync()
+    {
+        if (_car is null || _start is null || _end is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var booking = await Portal.RequestAsync(_car.VehicleId, DateOnly.FromDateTime(_start.Value), DateOnly.FromDateTime(_end.Value));
+            Snackbar.Add("Request sent. You can pay once the owner approves it.", Severity.Success);
+            Navigation.NavigateTo($"my-bookings/{booking.Booking.Id}");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Errors.Count > 0 ? string.Join(" ", ex.Errors.SelectMany(e => e.Value)) : ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

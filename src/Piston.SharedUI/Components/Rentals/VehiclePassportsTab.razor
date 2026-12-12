@@ -10,9 +10,6 @@
     <MudItem xs="12" md="6">
         <MudPaper Outlined Class="pa-4">
             <MudText Typo="Typo.h6">New passport link</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-                Buyers see only what you tick. Purchase price, rentals, customers and your contact details are never shown.
-            </MudText>
             @foreach (var s in Enum.GetValues<PassportSection>())
             {
                 <MudCheckBox T="bool" Value="_sections.Contains(s)" ValueChanged="on => Toggle(s, on)" Label="@SectionLabel(s)" Color="Color.Primary" Dense />

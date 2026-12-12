@@ -1,0 +1,65 @@
+@page "/my-bookings"
+@attribute [Authorize(Roles = "Customer")]
+@inject PortalApiClient Portal
+
+<PageTitle>My bookings · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+        <MudText Typo="Typo.h4" HtmlTag="h1">My bookings</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="browse" StartIcon="@Icons.Material.Outlined.Add">Rent a car</MudButton>
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_items is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_items.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">You have no bookings yet. <MudLink Href="browse">Find a car to rent</MudLink>.</MudAlert>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (var item in _items)
+            {
+                var b = item.Booking;
+                <MudItem xs="12" md="6">
+                    <MudCard Outlined>
+                            <MudStack Row>
+                                <div style="width:160px;flex-shrink:0"><VehiclePhoto Url="@item.PhotoUrl" Height="150" /></div>
+                                <MudCardContent Class="pa-3">
+                                    <MudText Typo="Typo.subtitle1"><b>@b.VehicleName</b></MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">@Fmt.Date(b.StartDate) to @Fmt.Date(b.EndDate)</MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="@Fmt.BookingColor(b.Status)" Class="my-1">@Fmt.Words(b.Status)</MudChip>
+                                    <MudText Typo="Typo.body2">Total @Fmt.Pkr(b.TotalAmount)@(item.AmountDueNow > 0 && item.CanPay ? $" · due {Fmt.Pkr(item.AmountDueNow)}" : "")</MudText>
+                                </MudCardContent>
+                            </MudStack>
+                        <MudCardActions><MudButton Href="@($"my-bookings/{b.Id}")" Variant="Variant.Text" Color="Color.Primary">View booking</MudButton></MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</MudStack>
+
+@code {
+    private IReadOnlyList<MyBookingResponse>? _items;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _items = await Portal.BookingsAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+}

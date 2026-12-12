@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IVehicleRepository, VehicleRepository>();
         services.AddScoped<IRecordRepository, RecordRepository>();
         services.AddScoped<IRentalRepository, RentalRepository>();
+        services.AddScoped<IPortalRepository, PortalRepository>();
+        services.AddScoped<IPaymentGateway, MockPaymentGateway>();
         services.AddScoped<IPassportRepository, PassportRepository>();
         services.AddScoped<ReferenceDataRepository>();
         services.AddScoped<IReferenceDataRepository>(sp => sp.GetRequiredService<ReferenceDataRepository>());
@@ -111,6 +113,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, IdentityAuthService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DemoDataSeeder>();
+        services.AddScoped<MockDataSeeder>();
 
         return services;
     }
@@ -128,5 +131,6 @@ public static class DependencyInjection
 
         await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(cancellationToken);
         await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync(cancellationToken); // only with Seed:DemoData=true
+        await scope.ServiceProvider.GetRequiredService<MockDataSeeder>().SeedAsync(cancellationToken); // mechanic, customers, cars: only with Seed:DemoData=true
     }
 }

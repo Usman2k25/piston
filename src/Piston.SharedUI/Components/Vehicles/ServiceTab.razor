@@ -35,7 +35,7 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="4"><MudNumericField T="int" Label="Odometer (km)" @bind-Value="_form.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" sm="6"><MudTextField T="string" Label="Workshop" @bind-Value="_form.Workshop" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudAutocomplete T="string" Label="Workshop" @bind-Value="_form.Workshop" SearchFunc="ListSearch.Over(Lists.Workshops)" CoerceValue Variant="Variant.Outlined" MaxItems="30" /></MudItem>
                     <MudItem xs="12" sm="6"><MudNumericField T="decimal" Label="Labour (Rs)" @bind-Value="_form.LabourCost" Min="0" Variant="Variant.Outlined" /></MudItem>
                     <MudItem xs="12"><MudTextField T="string" Label="Notes" @bind-Value="_form.Description" Lines="2" Variant="Variant.Outlined" /></MudItem>
                 </MudGrid>
@@ -45,7 +45,7 @@
                 {
                     <MudGrid Spacing="1" Class="mb-1">
                         <MudItem xs="12" sm="4"><MudTextField T="string" Label="Part" @bind-Value="item.PartName" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-                        <MudItem xs="6" sm="3"><MudTextField T="string" Label="Brand" @bind-Value="item.Brand" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="6" sm="3"><MudAutocomplete T="string" Label="Brand" @bind-Value="item.Brand" SearchFunc="ListSearch.Over(Lists.PartBrands)" CoerceValue Variant="Variant.Outlined" Margin="Margin.Dense" MaxItems="30" /></MudItem>
                         <MudItem xs="3" sm="2"><MudNumericField T="decimal" Label="Qty" @bind-Value="item.Quantity" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                         <MudItem xs="3" sm="2"><MudNumericField T="decimal" Label="Unit Rs" @bind-Value="item.UnitCost" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                         <MudItem xs="12" sm="1" Class="d-flex align-center">

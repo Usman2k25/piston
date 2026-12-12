@@ -24,11 +24,11 @@ namespace Piston.Api.Http;
 public static partial class ContractMapping
 {
     // ---- Auth ----
-    public static RegisterCommand ToCommand(this RegisterRequest r) => new(r.Email, r.Password, r.DisplayName, r.City, r.IsReseller);
+    public static RegisterCommand ToCommand(this RegisterRequest r) => new(r.Email, r.Password, r.DisplayName, r.City, r.IsReseller, r.Phone, r.Cnic, r.LicenceNo, r.AccountType);
 
     public static LoginCommand ToCommand(this LoginRequest r) => new(r.Email, r.Password);
 
-    public static UserResponse ToResponse(this UserProfile p) => new(p.Id, p.Email, p.DisplayName, p.City, p.IsReseller, p.Roles);
+    public static UserResponse ToResponse(this UserProfile p) => new(p.Id, p.Email, p.DisplayName, p.City, p.IsReseller, p.Roles, p.Phone, p.Cnic, p.LicenceNo);
 
     public static AuthResponse ToResponse(this AuthTokens t) =>
         new(t.AccessToken, t.AccessTokenExpiresAt, t.RefreshToken, t.RefreshTokenExpiresAt, t.User.ToResponse());

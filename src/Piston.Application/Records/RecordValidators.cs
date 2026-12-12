@@ -43,7 +43,7 @@ public abstract class FuelFieldsValidator<T> : AbstractValidator<T>
         this.ValidDate(x => x.Date, clock);
         RuleFor(x => x.OdometerKm).InclusiveBetween(0, Kilometres.Max);
         RuleFor(x => x.Litres).GreaterThan(0).LessThanOrEqualTo(500);
-        RuleFor(x => x.TotalPrice).GreaterThan(0);
+        RuleFor(x => x.TotalPrice).GreaterThan(0).LessThanOrEqualTo(1_000_000).WithMessage("Fuel cost looks too high.");
         RuleFor(x => x.Station).MaximumLength(100);
     }
 }
@@ -64,14 +64,14 @@ public abstract class ServiceFieldsValidator<T> : AbstractValidator<T>
         RuleFor(x => x.Title).NotEmpty().MaximumLength(120);
         RuleFor(x => x.Description).MaximumLength(2000);
         RuleFor(x => x.Workshop).MaximumLength(120);
-        RuleFor(x => x.LabourCost).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.LabourCost).InclusiveBetween(0, 10_000_000);
         RuleFor(x => x.Items).NotNull().Must(items => items.Count <= 50).WithMessage("At most 50 part lines.");
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(i => i.PartName).NotEmpty().MaximumLength(120);
             item.RuleFor(i => i.Brand).MaximumLength(60);
             item.RuleFor(i => i.Quantity).GreaterThan(0).LessThanOrEqualTo(1000);
-            item.RuleFor(i => i.UnitCost).GreaterThanOrEqualTo(0);
+            item.RuleFor(i => i.UnitCost).InclusiveBetween(0, 10_000_000);
         });
     }
 }
@@ -87,7 +87,7 @@ public abstract class ExpenseFieldsValidator<T> : AbstractValidator<T>
     {
         this.ValidDate(x => x.Date, clock);
         RuleFor(x => x.Category).IsInEnum();
-        RuleFor(x => x.Amount).GreaterThan(0);
+        RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(500_000_000);
         RuleFor(x => x.Description).MaximumLength(500);
     }
 }

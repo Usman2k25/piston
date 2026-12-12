@@ -10,6 +10,9 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
     {
         builder.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
         builder.Property(u => u.City).HasMaxLength(60);
+        builder.Property(u => u.Phone).HasMaxLength(30);
+        builder.Property(u => u.Cnic).HasMaxLength(20);
+        builder.Property(u => u.LicenceNo).HasMaxLength(40);
     }
 }
 

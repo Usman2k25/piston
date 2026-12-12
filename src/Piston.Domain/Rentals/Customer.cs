@@ -14,15 +14,19 @@ public sealed class Customer : Entity, IOwned
         Phone = null!;
     }
 
-    public Customer(Guid ownerId, string fullName, string phone, string? cnic = null, string? licenceNo = null, string? notes = null)
+    public Customer(Guid ownerId, string fullName, string phone, string? cnic = null, string? licenceNo = null, string? notes = null, Guid? userId = null)
     {
         OwnerId = Guard.NotEmpty(ownerId, "Owner");
+        UserId = userId;
         FullName = null!;
         Phone = null!;
         Set(fullName, phone, cnic, licenceNo, notes);
     }
 
     public Guid OwnerId { get; private set; }
+
+    /// <summary>The customer's own login, when they registered themselves. Null for walk-in customers the owner typed in.</summary>
+    public Guid? UserId { get; private set; }
 
     public string FullName { get; private set; }
 

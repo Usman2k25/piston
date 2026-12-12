@@ -242,6 +242,10 @@ internal sealed class FakeRentalRepository(FakeVehicleRepository vehicles) : IRe
 
 internal sealed class FakePdfGenerator : IPdfGenerator
 {
+    public byte[] Receipt(ReceiptModel model) => "%PDF-receipt"u8.ToArray();
+
+    public byte[] Statement(StatementModel model) => "%PDF-statement"u8.ToArray();
+
     public List<object> Rendered { get; } = [];
 
     public byte[] RentalAgreement(RentalAgreementModel model)

@@ -36,7 +36,8 @@
                     <MudTextField T="string" Label="Variant" @bind-Value="_m.Variant" Placeholder="e.g. VXL, Oriel" Variant="Variant.Outlined" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField T="string" Label="Registration no." @bind-Value="_m.RegistrationNo" Placeholder="LEA-21-1234" Variant="Variant.Outlined" />
+                    <MudTextField T="string" Label="Registration no." @bind-Value="_m.RegistrationNo" Placeholder="LEA-21-1234" Variant="Variant.Outlined" MaxLength="12" Immediate
+                                  Validation="@((Func<string?, string?>)(v => string.IsNullOrWhiteSpace(v) || System.Text.RegularExpressions.Regex.IsMatch(v.Trim().ToUpperInvariant(), @"^[A-Z]{2,4}[ -]?(\d{2}[ -]?)?\d{1,4}$") ? null : "Use a plate like LEA-21-1234."))" />
                 </MudItem>
                 <MudItem xs="6" sm="4">
                     <MudSelect T="FuelType" Label="Fuel" @bind-Value="_m.FuelType" Variant="Variant.Outlined">
@@ -55,7 +56,7 @@
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" sm="4">
-                    <MudTextField T="string" Label="Colour" @bind-Value="_m.Colour" Variant="Variant.Outlined" />
+                    <MudAutocomplete T="string" Label="Colour" @bind-Value="_m.Colour" SearchFunc="ListSearch.Over(Lists.Colours)" CoerceValue Variant="Variant.Outlined" MaxItems="30" />
                 </MudItem>
                 @if (IsNew)
                 {
@@ -69,7 +70,6 @@
 
         <MudPaper Outlined Class="pa-4">
             <MudText Typo="Typo.h6">Purchase (optional)</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">Used for profit when you sell the car.</MudText>
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="4">
                     <MudNumericField T="decimal?" Label="Price (Rs)" @bind-Value="_m.PurchasePrice" Min="0" Variant="Variant.Outlined" Format="N0" />

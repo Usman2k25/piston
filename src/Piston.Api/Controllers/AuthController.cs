@@ -78,7 +78,7 @@ public sealed class AuthController : ControllerBase
         [FromServices] ICommandHandler<UpdateProfileCommand, Result<UserProfile>> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new UpdateProfileCommand(request.DisplayName, request.City, request.IsReseller), cancellationToken);
+        var result = await handler.HandleAsync(new UpdateProfileCommand(request.DisplayName, request.City, request.IsReseller, request.Phone, request.Cnic, request.LicenceNo), cancellationToken);
         return result.ToActionResult(this, profile => Ok(profile.ToResponse()));
     }
 

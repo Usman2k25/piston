@@ -1,16 +1,24 @@
-@* Side navigation, grouped the way people think about the app: my cars, my business, and admin tools. *@
+@* Side navigation. Customers see the rental portal; mechanics and owners see the workshop; admins see the admin tools. *@
 <MudNavMenu Class="pt-2 pb-4">
-    <div class="piston-nav-section">Overview</div>
-    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SpaceDashboard">Dashboard</MudNavLink>
-    <MudNavLink Href="ai" Icon="@Icons.Material.Outlined.AutoAwesome">Ask Piston AI</MudNavLink>
+    <AuthorizeView Roles="Customer">
+        <MudNavLink Href="browse" Icon="@Icons.Material.Outlined.DirectionsCar">Rent a car</MudNavLink>
+        <MudNavLink Href="my-bookings" Icon="@Icons.Material.Outlined.EventAvailable">My bookings</MudNavLink>
+        <MudNavLink Href="my-payments" Icon="@Icons.Material.Outlined.Receipt">Payments and receipts</MudNavLink>
+    </AuthorizeView>
 
-    <div class="piston-nav-section">Garage</div>
-    <MudNavLink Href="vehicles" Icon="@Icons.Material.Outlined.DirectionsCar">My cars</MudNavLink>
-    <MudNavLink Href="passports" Icon="@Icons.Material.Outlined.QrCode2">Passports</MudNavLink>
+    <AuthorizeView Roles="Owner">
+        <div class="piston-nav-section">Overview</div>
+        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SpaceDashboard">Dashboard</MudNavLink>
+        <MudNavLink Href="ai" Icon="@Icons.Material.Outlined.AutoAwesome">Ask Piston AI</MudNavLink>
 
-    <div class="piston-nav-section">Business</div>
-    <MudNavLink Href="rentals" Icon="@Icons.Material.Outlined.EventAvailable">Rentals</MudNavLink>
-    <MudNavLink Href="customers" Icon="@Icons.Material.Outlined.People">Customers</MudNavLink>
+        <div class="piston-nav-section">Garage</div>
+        <MudNavLink Href="vehicles" Icon="@Icons.Material.Outlined.DirectionsCar">My cars</MudNavLink>
+        <MudNavLink Href="passports" Icon="@Icons.Material.Outlined.QrCode2">Passports</MudNavLink>
+
+        <div class="piston-nav-section">Rentals</div>
+        <MudNavLink Href="rentals" Icon="@Icons.Material.Outlined.EventAvailable">Bookings</MudNavLink>
+        <MudNavLink Href="customers" Icon="@Icons.Material.Outlined.People">Customers</MudNavLink>
+    </AuthorizeView>
 
     <AuthorizeView Roles="Admin">
         <div class="piston-nav-section">Admin</div>
@@ -19,6 +27,6 @@
         <MudNavLink Href="admin/knowledge" Icon="@Icons.Material.Outlined.LibraryBooks">AI knowledge</MudNavLink>
     </AuthorizeView>
 
-    <div class="piston-nav-section">You</div>
+    <div class="piston-nav-section">Account</div>
     <MudNavLink Href="settings" Icon="@Icons.Material.Outlined.Settings">Settings</MudNavLink>
 </MudNavMenu>

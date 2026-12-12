@@ -17,6 +17,9 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.LicenceNo).HasMaxLength(40);
         builder.Property(c => c.Notes).HasMaxLength(2000);
         builder.HasIndex(c => c.OwnerId);
+        builder.HasIndex(c => new { c.OwnerId, c.UserId });
+        builder.HasIndex(c => c.UserId);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.OwnerId).OnDelete(DeleteBehavior.Cascade);
     }
 }

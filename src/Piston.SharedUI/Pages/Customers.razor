@@ -13,17 +13,17 @@
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartAdd">Add customer</MudButton>
         }
     </MudStack>
-    <MudText Typo="Typo.body2" Color="Color.Secondary">People you rent to. CNIC and phone stay private: they appear only on rental agreements, never on a passport.</MudText>
 
     @if (_form is { } f)
     {
         <MudPaper Outlined Class="pa-4">
             <MudText Typo="Typo.h6" Class="mb-3">@(_editingId is null ? "Add customer" : "Edit customer")</MudText>
             <MudGrid Spacing="2">
-                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Full name" @bind-Value="f.FullName" Variant="Variant.Outlined" Required /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Phone" @bind-Value="f.Phone" Variant="Variant.Outlined" Required Placeholder="0300-1234567" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField T="string" Label="CNIC" @bind-Value="f.Cnic" Variant="Variant.Outlined" Placeholder="35202-1234567-1" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Driving licence number" @bind-Value="f.LicenceNo" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Full name" @bind-Value="f.FullName" Variant="Variant.Outlined" Required MaxLength="100" Immediate
+                                                          Validation="@((Func<string?, string?>)(v => string.IsNullOrWhiteSpace(v) || System.Text.RegularExpressions.Regex.IsMatch(v.Trim(), @"^[\p{L}][\p{L} .'\-]{1,98}$") ? null : "Use letters only."))" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Mobile number" @bind-Value="f.Phone" Variant="Variant.Outlined" Required Mask="Lists.PhoneMask" Placeholder="0300-1234567" InputType="InputType.Telephone" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="CNIC" @bind-Value="f.Cnic" Variant="Variant.Outlined" Mask="Lists.CnicMask" Placeholder="35202-1234567-1" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField T="string" Label="Driving licence number" @bind-Value="f.LicenceNo" Variant="Variant.Outlined" MaxLength="25" Placeholder="LHR-123456" /></MudItem>
                 <MudItem xs="12"><MudTextField T="string" Label="Notes" @bind-Value="f.Notes" Lines="2" Variant="Variant.Outlined" /></MudItem>
             </MudGrid>
             <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
@@ -42,7 +42,6 @@
         <MudPaper Outlined Class="pa-8 text-center">
             <MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Large" Color="Color.Primary" />
             <MudText Typo="Typo.h6" Class="mt-2">No customers yet</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Add a renter before creating their first booking.</MudText>
         </MudPaper>
     }
     else

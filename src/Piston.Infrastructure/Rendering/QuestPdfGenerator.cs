@@ -20,6 +20,59 @@ public sealed class QuestPdfGenerator : IPdfGenerator
 
     static QuestPdfGenerator() => QuestPDF.Settings.License = LicenseType.Community;
 
+    public byte[] Receipt(ReceiptModel m) =>
+        Document.Create(doc => doc.Page(page =>
+        {
+            Setup(page);
+            page.Header().Element(h => Header(h, "Payment receipt", $"{m.ReceiptNo} · issued {Stamp(m.IssuedAt)}"));
+            page.Content().PaddingVertical(10).Column(col =>
+            {
+                col.Spacing(10);
+                col.Item().Element(c => Section(c, "Received from", [("Name", m.CustomerName), ("Phone", m.CustomerPhone)]));
+                col.Item().Element(c => Section(c, "Rental", [("Car", m.CarName), ("Registration", m.RegistrationNo ?? "—"), ("Booking", m.BookingRef), ("Rented from", m.OwnerName + (m.OwnerCity is null ? "" : ", " + m.OwnerCity))]));
+                col.Item().Element(c => Section(c, "Payment", [("Date", Day(m.Date)), ("For", m.Kind), ("Paid by", m.Method), ("Transaction ref", m.Reference ?? "—"), ("Amount paid", Pkr2(m.Amount)), ("Balance remaining", Pkr2(m.BalanceAfter))]));
+                col.Item().PaddingTop(10).Text("Thank you. This is a computer-generated receipt.").FontColor(Colors.Grey.Darken1);
+            });
+            page.Footer().Element(Footer);
+        })).GeneratePdf();
+
+    public byte[] Statement(StatementModel m) =>
+        Document.Create(doc => doc.Page(page =>
+        {
+            Setup(page);
+            page.Header().Element(h => Header(h, m.Title, m.Subtitle));
+            page.Content().PaddingVertical(10).Column(col =>
+            {
+                col.Spacing(10);
+                foreach (var s in m.Sections)
+                {
+                    col.Item().Column(sc =>
+                    {
+                        sc.Spacing(4);
+                        sc.Item().Text(s.Heading).Bold().FontSize(12);
+                        if (s.Facts is { Count: > 0 })
+                        {
+                            sc.Item().Element(c => Section(c, string.Empty, s.Facts));
+                        }
+
+                        if (s.Paragraphs is not null)
+                        {
+                            foreach (var p in s.Paragraphs)
+                            {
+                                sc.Item().Text(p);
+                            }
+                        }
+
+                        if (s.TableHead is not null && s.TableRows is not null)
+                        {
+                            sc.Item().Element(c => Table(c, s.TableHead, s.TableRows));
+                        }
+                    });
+                }
+            });
+            page.Footer().Element(Footer);
+        })).GeneratePdf();
+
     public byte[] RentalAgreement(RentalAgreementModel m)
     {
         var b = m.Booking;

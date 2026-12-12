@@ -11,10 +11,6 @@
 <MudStack Spacing="3">
     <div>
         <MudText Typo="Typo.h4" HtmlTag="h1">AI knowledge</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Guides every owner's and buyer's assistant may quote (maintenance basics, inspection checklist, transfer papers).
-            Uploads are split into chunks and embedded in the background.
-        </MudText>
     </div>
 
     <MudPaper Outlined Class="pa-4">
@@ -29,7 +25,6 @@
                 <InputFile id="knowledge-input" OnChange="UploadAsync" accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown" hidden />
             </MudItem>
         </MudGrid>
-        <MudText Typo="Typo.caption" Color="Color.Secondary">PDF, Markdown or text, up to 5 MB. The title defaults to the file name.</MudText>
     </MudPaper>
 
     @if (_docs is null)

@@ -26,7 +26,7 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Amount (Rs)" @bind-Value="_form.Amount" Min="0" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12"><MudTextField T="string" Label="Description" @bind-Value="_form.Description" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12"><MudAutocomplete T="string" Label="Description" @bind-Value="_form.Description" SearchFunc="ListSearch.Over(Lists.ExpenseNotes)" CoerceValue Variant="Variant.Outlined" MaxItems="30" /></MudItem>
                 </MudGrid>
                 <MudStack Row Justify="Justify.FlexEnd" Class="mt-2">
                     <MudButton OnClick="() => _form = null">Cancel</MudButton>

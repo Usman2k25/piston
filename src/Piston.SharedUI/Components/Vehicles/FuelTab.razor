@@ -20,7 +20,7 @@
                     <MudItem xs="12" sm="4"><MudNumericField T="int" Label="Odometer (km)" @bind-Value="_form.OdometerKm" Min="0" Variant="Variant.Outlined" /></MudItem>
                     <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Litres" @bind-Value="_form.Litres" Min="0" Step="0.5m" Variant="Variant.Outlined" /></MudItem>
                     <MudItem xs="6" sm="4"><MudNumericField T="decimal" Label="Total price (Rs)" @bind-Value="_form.TotalPrice" Min="0" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" sm="4"><MudTextField T="string" Label="Station" @bind-Value="_form.Station" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudAutocomplete T="string" Label="Station" @bind-Value="_form.Station" SearchFunc="ListSearch.Over(Lists.Stations)" CoerceValue Variant="Variant.Outlined" MaxItems="30" /></MudItem>
                     <MudItem xs="12" sm="4" Class="d-flex align-center">
                         <MudSwitch T="bool" @bind-Value="_form.IsFullTank" Color="Color.Primary" Label="Filled to full" />
                     </MudItem>

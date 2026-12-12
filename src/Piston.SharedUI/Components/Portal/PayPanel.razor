@@ -1,0 +1,197 @@
+@* Mock payment: card, JazzCash or Easypaisa. Nothing is stored; the test card ending 0002 is declined. *@
+@inject PortalApiClient Portal
+
+<MudPaper Outlined Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-1">Pay now</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">Amount due: <b>@Fmt.Pkr(Booking.AmountDueNow)</b>@(Booking.DepositDue > 0 ? $" (includes the {Fmt.Pkr(Booking.DepositDue)} refundable deposit)" : "")</MudText>
+
+    <EditForm Model="_model" OnValidSubmit="PayAsync">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="2">
+            <MudRadioGroup T="PaymentMethod" @bind-Value="_model.Method">
+                <MudRadio Value="PaymentMethod.Card" Color="Color.Primary">Debit / credit card</MudRadio>
+                <MudRadio Value="PaymentMethod.JazzCash" Color="Color.Primary">JazzCash</MudRadio>
+                <MudRadio Value="PaymentMethod.Easypaisa" Color="Color.Primary">Easypaisa</MudRadio>
+            </MudRadioGroup>
+
+            <MudNumericField T="decimal" @bind-Value="_model.Amount" For="() => _model.Amount" Label="Amount (Rs)" Variant="Variant.Outlined"
+                             Min="1" Max="Booking.AmountDueNow" HideSpinButtons Format="N0" />
+
+            @if (_model.Method == PaymentMethod.Card)
+            {
+                <MudTextField @bind-Value="_model.CardNumber" For="() => _model.CardNumber" Label="Card number" Variant="Variant.Outlined"
+                              Mask="Lists.CardMask" Placeholder="4242 4242 4242 4242" autocomplete="cc-number" />
+                <MudTextField @bind-Value="_model.CardHolder" For="() => _model.CardHolder" Label="Name on card" Variant="Variant.Outlined" autocomplete="cc-name" />
+                <MudStack Row Spacing="2">
+                    <MudTextField @bind-Value="_model.Expiry" For="() => _model.Expiry" Label="Expiry (MM/YY)" Variant="Variant.Outlined" Mask="Lists.ExpiryMask" Placeholder="12/28" />
+                    <MudTextField @bind-Value="_model.Cvv" For="() => _model.Cvv" Label="CVV" Variant="Variant.Outlined" InputType="InputType.Password" MaxLength="4" />
+                </MudStack>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Test mode: use 4242 4242 4242 4242 (approved) or 4000 0000 0000 0002 (declined).</MudText>
+            }
+            else
+            {
+                <MudTextField @bind-Value="_model.WalletNumber" For="() => _model.WalletNumber" Label="@($"{_model.Method} mobile number")" Variant="Variant.Outlined"
+                              Mask="Lists.PhoneMask" Placeholder="0300-1234567" InputType="InputType.Telephone" />
+                <MudTextField @bind-Value="_model.WalletPin" For="() => _model.WalletPin" Label="Wallet PIN" Variant="Variant.Outlined" InputType="InputType.Password" MaxLength="5" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Test mode: any valid number and a 4 or 5 digit PIN. Numbers ending 0000 are declined.</MudText>
+            }
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense>@_error</MudAlert>
+            }
+
+            <MudStack Row Spacing="2">
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">
+                    @(_busy ? "Processing…" : $"Pay {Fmt.Pkr(_model.Amount)}")
+                </MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => OnCancel.InvokeAsync()">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public MyBookingResponse Booking { get; set; } = null!;
+
+    [Parameter] public EventCallback<MyBookingResponse> OnPaid { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private PayModel _model = new();
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (_model.Amount == 0)
+        {
+            _model.Amount = Booking.AmountDueNow;
+        }
+    }
+
+    private async Task PayAsync()
+    {
+        if (_model.Amount > Booking.AmountDueNow)
+        {
+            _error = $"The most you can pay now is {Fmt.Pkr(Booking.AmountDueNow)}.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var card = _model.Method == PaymentMethod.Card;
+            var updated = await Portal.PayAsync(Booking.Booking.Id, new PayRequest(
+                _model.Method, _model.Amount,
+                card ? _model.CardNumber : null, card ? _model.CardHolder : null, card ? _model.Expiry : null, card ? _model.Cvv : null,
+                card ? null : _model.WalletNumber, card ? null : _model.WalletPin));
+            await OnPaid.InvokeAsync(updated);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Errors.Count > 0 ? string.Join(" ", ex.Errors.SelectMany(e => e.Value)) : ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class PayModel : System.ComponentModel.DataAnnotations.IValidatableObject
+    {
+        public PaymentMethod Method { get; set; } = PaymentMethod.Card;
+
+        [System.ComponentModel.DataAnnotations.Range(1, 10_000_000, ErrorMessage = "Enter an amount.")]
+        public decimal Amount { get; set; }
+
+        public string? CardNumber { get; set; }
+
+        public string? CardHolder { get; set; }
+
+        public string? Expiry { get; set; }
+
+        public string? Cvv { get; set; }
+
+        public string? WalletNumber { get; set; }
+
+        public string? WalletPin { get; set; }
+
+        public IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult> Validate(System.ComponentModel.DataAnnotations.ValidationContext context)
+        {
+            if (Method == PaymentMethod.Card)
+            {
+                if (!Luhn(CardNumber))
+                {
+                    yield return new("Enter a valid card number.", [nameof(CardNumber)]);
+                }
+
+                if (string.IsNullOrWhiteSpace(CardHolder) || CardHolder.Trim().Length < 3)
+                {
+                    yield return new("Enter the name on the card.", [nameof(CardHolder)]);
+                }
+
+                if (!ExpiryOk(Expiry))
+                {
+                    yield return new("Enter a valid expiry that has not passed.", [nameof(Expiry)]);
+                }
+
+                if (Cvv is null || !System.Text.RegularExpressions.Regex.IsMatch(Cvv, @"^\d{3,4}$"))
+                {
+                    yield return new("CVV is 3 or 4 digits.", [nameof(Cvv)]);
+                }
+            }
+            else
+            {
+                if (WalletNumber is null || !System.Text.RegularExpressions.Regex.IsMatch(WalletNumber, @"^03\d{2}-\d{7}$"))
+                {
+                    yield return new("Enter a valid mobile number.", [nameof(WalletNumber)]);
+                }
+
+                if (WalletPin is null || !System.Text.RegularExpressions.Regex.IsMatch(WalletPin, @"^\d{4,5}$"))
+                {
+                    yield return new("Enter your 4 or 5 digit PIN.", [nameof(WalletPin)]);
+                }
+            }
+        }
+
+        private static bool Luhn(string? number)
+        {
+            var d = new string((number ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+            if (d.Length is < 13 or > 19)
+            {
+                return false;
+            }
+
+            var sum = 0;
+            for (var i = 0; i < d.Length; i++)
+            {
+                var n = d[d.Length - 1 - i] - '0';
+                if (i % 2 == 1 && (n *= 2) > 9)
+                {
+                    n -= 9;
+                }
+
+                sum += n;
+            }
+
+            return sum % 10 == 0;
+        }
+
+        private static bool ExpiryOk(string? text)
+        {
+            var parts = (text ?? string.Empty).Split('/');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var month) || !int.TryParse(parts[1], out var year) || month is < 1 or > 12)
+            {
+                return false;
+            }
+
+            return new DateOnly(2000 + year, month, 1).AddMonths(1) > DateOnly.FromDateTime(DateTime.Today);
+        }
+    }
+}

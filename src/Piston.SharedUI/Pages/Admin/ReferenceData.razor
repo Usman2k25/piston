@@ -10,10 +10,6 @@
 <MudStack Spacing="3">
     <div>
         <MudText Typo="Typo.h4" HtmlTag="h1">Reference data</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            The make/model pick lists and the suggested service intervals offered to owners. Cars keep their make and model
-            as text, and intervals already on a car belong to its owner, so nothing here changes an owner's history.
-        </MudText>
     </div>
 
     <MudTabs Outlined Border Rounded TabPanelsClass="pa-4">
@@ -63,9 +59,6 @@
 
         @* ---- Suggested service intervals ---- *@
         <MudTabPanel Text="Service intervals">
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                New cars get these as "suggested — confirm". Only intervals the owner confirms drive reminders.
-            </MudText>
             <MudGrid Spacing="2" Class="mb-3">
                 <MudItem xs="12" sm="3">
                     <MudSelect T="ServiceCategory" Label="Category" @bind-Value="_category" Variant="Variant.Outlined" Margin="Margin.Dense">

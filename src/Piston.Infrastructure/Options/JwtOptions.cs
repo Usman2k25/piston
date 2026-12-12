@@ -32,4 +32,7 @@ public sealed class SeedOptions
     public string DemoEmail { get; set; } = "demo@piston.local";
 
     public string DemoPassword { get; set; } = string.Empty;
+
+    /// <summary>Delete the mock mechanic and customer accounts (and their data) first, then create them again.</summary>
+    public bool ResetMock { get; set; }
 }

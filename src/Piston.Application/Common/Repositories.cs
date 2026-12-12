@@ -160,3 +160,20 @@ public interface IMaintenanceRepository
 
     void Remove(Domain.Maintenance.MaintenanceSchedule schedule);
 }
+
+/// <summary>Reads for the customer portal: cars open for rent (any owner) and the signed-in customer's own bookings.</summary>
+public interface IPortalRepository
+{
+    Task<IReadOnlyList<Piston.Application.Rentals.RentableCar>> ListRentableAsync(CancellationToken cancellationToken = default);
+
+    Task<Piston.Application.Rentals.RentableCar?> GetRentableAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+
+    Task<Piston.Domain.Rentals.Customer?> GetCustomerForUserAsync(Guid ownerId, Guid userId, CancellationToken cancellationToken = default);
+
+    Task<Piston.Domain.Rentals.Customer?> GetCustomerAsync(Guid customerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Piston.Domain.Rentals.RentalBooking>> ListBookingsForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>A booking (tracked, with payments) only if it belongs to one of the user's customer records.</summary>
+    Task<Piston.Domain.Rentals.RentalBooking?> GetBookingForUserAsync(Guid bookingId, Guid userId, CancellationToken cancellationToken = default);
+}

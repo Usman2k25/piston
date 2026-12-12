@@ -150,3 +150,15 @@ Details, evidence and the DNS fix: `docs/explain/phase-8.md`.
 | `docs/test-results.md` | Latest full test run |
 | `docs/USER_TESTING.md` | Tasks, feedback form and fix log for the five testers |
 | `docs/VIVA.md` | Pitch, demo script, feature map, Q&A, backup plan |
+
+## Test accounts (mock data)
+
+With `Seed__DemoData=true` the API creates a mock workshop on first start (14 Pakistani cars with photos, service history, invoices, manuals, rentals, payments):
+
+| Role | Email | Password |
+|---|---|---|
+| Mechanic / owner | `usman@gmail.com` | `111111` |
+| Customer | `ali.hassan@gmail.com`, `fatima.noor@gmail.com`, `hamza.sheikh@gmail.com`, `ayesha.malik@gmail.com`, `bilal.ahmed@gmail.com` | `111111` |
+
+Customer flow: **Rent a car** → pick dates → request → the mechanic approves on the Dashboard → customer pays (mock gateway: card `4242 4242 4242 4242` approves, `4000 0000 0000 0002` is declined; JazzCash/Easypaisa accept any valid `03xx-xxxxxxx` and a 4-5 digit PIN) → receipt PDF.
+To rebuild the mock data set `Seed__ResetMock=true` for one start.

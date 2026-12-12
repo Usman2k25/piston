@@ -17,6 +17,9 @@ public enum PaymentMethod
     Cash,
     BankTransfer,
     Other,
+    Card,
+    JazzCash,
+    Easypaisa,
 }
 
 /// <summary>Deposits are held money; refunds come out of the deposit first; rent and extras are income.</summary>

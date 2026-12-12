@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="SeedAssets\*.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Piston.Application\Piston.Application.csproj" />
     <ProjectReference Include="..\Piston.Domain\Piston.Domain.csproj" />
   </ItemGroup>

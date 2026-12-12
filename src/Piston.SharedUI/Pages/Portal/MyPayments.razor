@@ -1,0 +1,81 @@
+@page "/my-payments"
+@attribute [Authorize(Roles = "Customer")]
+@inject PortalApiClient Portal
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<PageTitle>Payments and receipts · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <MudText Typo="Typo.h4" HtmlTag="h1">Payments and receipts</MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_rows is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="4"><StatCard Label="Paid in total" Icon="@Icons.Material.Outlined.Payments" Value="@Fmt.Pkr(_rows.Where(r => r.P.Kind != PaymentKind.Refund).Sum(r => r.P.Amount))" /></MudItem>
+            <MudItem xs="12" sm="4"><StatCard Label="Refunded" Icon="@Icons.Material.Outlined.Replay" Value="@Fmt.Pkr(_rows.Where(r => r.P.Kind == PaymentKind.Refund).Sum(r => r.P.Amount))" /></MudItem>
+            <MudItem xs="12" sm="4"><StatCard Label="Still to pay" Icon="@Icons.Material.Outlined.PendingActions" Value="@Fmt.Pkr(_due)" /></MudItem>
+        </MudGrid>
+
+        <MudPaper Outlined Class="pa-2">
+            <MudTable Items="_rows" Dense Hover Elevation="0" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Date</MudTh><MudTh>Car</MudTh><MudTh>For</MudTh><MudTh>Method</MudTh><MudTh>Reference</MudTh><MudTh Style="text-align:right">Amount</MudTh><MudTh></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@Fmt.Date(context.P.Date)</MudTd>
+                    <MudTd><MudLink Href="@($"my-bookings/{context.BookingId}")">@context.Car</MudLink></MudTd>
+                    <MudTd>@Fmt.Words(context.P.Kind)</MudTd>
+                    <MudTd>@Fmt.Words(context.P.Method)</MudTd>
+                    <MudTd>@(context.P.Reference ?? "—")</MudTd>
+                    <MudTd Style="text-align:right">@(context.P.Kind == PaymentKind.Refund ? "-" : "")@Fmt.Pkr(context.P.Amount)</MudTd>
+                    <MudTd><MudButton Size="Size.Small" StartIcon="@Icons.Material.Outlined.Receipt" OnClick="() => ReceiptAsync(context)">Receipt</MudButton></MudTd>
+                </RowTemplate>
+                <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">No payments yet.</MudText></NoRecordsContent>
+            </MudTable>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    private sealed record Row(Guid BookingId, string Car, PaymentResponse P);
+
+    private List<Row>? _rows;
+    private decimal _due;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var items = await Portal.BookingsAsync();
+            _rows = items.SelectMany(i => i.Booking.Payments.Select(p => new Row(i.Booking.Id, i.Booking.VehicleName, p))).OrderByDescending(r => r.P.Date).ToList();
+            _due = items.Where(i => i.CanPay).Sum(i => i.AmountDueNow);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private async Task ReceiptAsync(Row row)
+    {
+        try
+        {
+            var link = await Portal.ReceiptAsync(row.BookingId, row.P.Id);
+            await JS.InvokeVoidAsync("open", link.Url, "_blank", "noopener");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add(Fmt.Error(ex), Severity.Error);
+        }
+    }
+}

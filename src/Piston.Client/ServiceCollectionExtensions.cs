@@ -48,6 +48,7 @@ public static class ServiceCollectionExtensions
         Authenticated<ReferenceApiClient>(services, normalised);
         Authenticated<CustomersApiClient>(services, normalised);
         Authenticated<BookingsApiClient>(services, normalised);
+        Authenticated<PortalApiClient>(services, normalised);
         Authenticated<PassportsApiClient>(services, normalised);
         Authenticated<ResellingApiClient>(services, normalised);
         Authenticated<DashboardApiClient>(services, normalised);

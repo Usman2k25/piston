@@ -33,7 +33,10 @@ public sealed class IdentityAuthService(
             Email = command.Email.Trim(),
             DisplayName = command.DisplayName.Trim(),
             City = string.IsNullOrWhiteSpace(command.City) ? null : command.City.Trim(),
-            IsReseller = command.IsReseller,
+            IsReseller = command.IsReseller && command.AccountType != "Customer",
+            Phone = PkFormats.NormalisePhone(command.Phone),
+            Cnic = PkFormats.NormaliseCnic(command.Cnic),
+            LicenceNo = string.IsNullOrWhiteSpace(command.LicenceNo) ? null : command.LicenceNo.Trim().ToUpperInvariant(),
             CreatedAt = clock.UtcNow,
         };
 
@@ -43,7 +46,7 @@ public sealed class IdentityAuthService(
             return ToValidationError(created);
         }
 
-        await users.AddToRoleAsync(user, Roles.Owner);
+        await users.AddToRoleAsync(user, command.AccountType == "Customer" ? Roles.Customer : Roles.Owner);
         return await IssueTokensAsync(user, cancellationToken);
     }
 
@@ -130,6 +133,9 @@ public sealed class IdentityAuthService(
         user.DisplayName = command.DisplayName.Trim();
         user.City = string.IsNullOrWhiteSpace(command.City) ? null : command.City.Trim();
         user.IsReseller = command.IsReseller;
+        user.Phone = PkFormats.NormalisePhone(command.Phone);
+        user.Cnic = PkFormats.NormaliseCnic(command.Cnic);
+        user.LicenceNo = string.IsNullOrWhiteSpace(command.LicenceNo) ? null : command.LicenceNo.Trim().ToUpperInvariant();
         var updated = await users.UpdateAsync(user);
         return updated.Succeeded ? await ToProfileAsync(user) : ToValidationError(updated);
     }
@@ -169,7 +175,7 @@ public sealed class IdentityAuthService(
     private async Task<UserProfile> ToProfileAsync(AppUser user)
     {
         var roles = await users.GetRolesAsync(user);
-        return new UserProfile(user.Id, user.Email ?? string.Empty, user.DisplayName, user.City, user.IsReseller, roles.ToList());
+        return new UserProfile(user.Id, user.Email ?? string.Empty, user.DisplayName, user.City, user.IsReseller, roles.ToList(), user.Phone, user.Cnic, user.LicenceNo);
     }
 
     private static Error ToValidationError(IdentityResult result)

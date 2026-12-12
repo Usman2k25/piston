@@ -1,0 +1,99 @@
+@page "/browse"
+@attribute [Authorize(Roles = "Customer")]
+@inject PortalApiClient Portal
+
+<PageTitle>Rent a car · Piston</PageTitle>
+
+<MudStack Spacing="3">
+    <MudText Typo="Typo.h4" HtmlTag="h1">Rent a car</MudText>
+
+    <MudStack Row Spacing="2" Wrap="Wrap.Wrap">
+        <MudTextField T="string" @bind-Value="_search" Label="Search make or model" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search" Immediate DebounceInterval="300"
+                      OnDebounceIntervalElapsed="LoadAsync" Style="min-width:260px" />
+        <MudSelect T="string" @bind-Value="_city" Label="City" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
+                   Style="min-width:200px" @bind-Value:after="LoadAsync">
+            @foreach (var city in Lists.Cities)
+            {
+                <MudSelectItem T="string" Value="@city">@city</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" @bind-Value="_sort" Label="Sort by" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px">
+            <MudSelectItem T="string" Value="@("price")">Price: low to high</MudSelectItem>
+            <MudSelectItem T="string" Value="@("priceDesc")">Price: high to low</MudSelectItem>
+            <MudSelectItem T="string" Value="@("year")">Newest first</MudSelectItem>
+        </MudSelect>
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_cars is null)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" />
+    }
+    else if (_cars.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">No cars match your search.</MudAlert>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (var car in Sorted())
+            {
+                <MudItem xs="12" sm="6" lg="4">
+                    <MudCard Outlined Style="height:100%">
+                        <VehiclePhoto Url="@car.PhotoUrl" Height="190" />
+                        <MudCardContent>
+                            <MudText Typo="Typo.h6">@car.Name</MudText>
+                            <MudStack Row Spacing="1" Class="my-2" Wrap="Wrap.Wrap">
+                                <MudChip T="string" Size="Size.Small">@car.Transmission</MudChip>
+                                <MudChip T="string" Size="Size.Small">@car.FuelType</MudChip>
+                                @if (car.Colour is not null)
+                                {
+                                    <MudChip T="string" Size="Size.Small">@car.Colour</MudChip>
+                                }
+                            </MudStack>
+                            <MudText Typo="Typo.h6" Color="Color.Primary">@Fmt.Pkr(car.DailyRate) <MudText Typo="Typo.caption" HtmlTag="span" Color="Color.Secondary">per day</MudText></MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Deposit @Fmt.Pkr(car.Deposit) · @car.OwnerName@(car.OwnerCity is null ? "" : ", " + car.OwnerCity)</MudText>
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"browse/{car.VehicleId}")" FullWidth>View and request</MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</MudStack>
+
+@code {
+    private IReadOnlyList<RentableCarResponse>? _cars;
+    private string? _search;
+    private string? _city;
+    private string _sort = "price";
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _cars = await Portal.CarsAsync(_search, _city);
+            _error = null;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = Fmt.Error(ex);
+        }
+    }
+
+    private IEnumerable<RentableCarResponse> Sorted() => _sort switch
+    {
+        "priceDesc" => _cars!.OrderByDescending(c => c.DailyRate),
+        "year" => _cars!.OrderByDescending(c => c.Year),
+        _ => _cars!.OrderBy(c => c.DailyRate),
+    };
+}

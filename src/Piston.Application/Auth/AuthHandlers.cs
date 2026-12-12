@@ -11,8 +11,16 @@ public sealed class RegisterValidator : AbstractValidator<RegisterCommand>
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128)
             .Matches("[0-9]").WithMessage("Password must contain a digit.")
             .Matches("[a-zA-Z]").WithMessage("Password must contain a letter.");
-        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100).PkName();
         RuleFor(x => x.City).MaximumLength(60);
+        RuleFor(x => x.AccountType).Must(t => t is "Owner" or "Customer").WithMessage("Choose Customer or Mechanic / Owner.");
+        RuleFor(x => x.Phone!).PkPhone().When(x => !string.IsNullOrWhiteSpace(x.Phone));
+        RuleFor(x => x.Phone).NotEmpty().When(x => x.AccountType == "Customer").WithMessage("Phone number is required.");
+        RuleFor(x => x.City).NotEmpty().When(x => x.AccountType == "Customer").WithMessage("Choose your city.");
+        RuleFor(x => x.Cnic).PkCnic().When(x => !string.IsNullOrWhiteSpace(x.Cnic));
+        RuleFor(x => x.Cnic).NotEmpty().When(x => x.AccountType == "Customer").WithMessage("CNIC is required to rent a car.");
+        RuleFor(x => x.LicenceNo).PkLicence().When(x => !string.IsNullOrWhiteSpace(x.LicenceNo));
+        RuleFor(x => x.LicenceNo).NotEmpty().When(x => x.AccountType == "Customer").WithMessage("Driving licence number is required to rent a car.");
     }
 }
 
@@ -90,6 +98,9 @@ public sealed class UpdateProfileValidator : AbstractValidator<UpdateProfileComm
     {
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.City).MaximumLength(60);
+        RuleFor(x => x.Phone!).PkPhone().When(x => !string.IsNullOrWhiteSpace(x.Phone));
+        RuleFor(x => x.Cnic).PkCnic().When(x => !string.IsNullOrWhiteSpace(x.Cnic));
+        RuleFor(x => x.LicenceNo).PkLicence().When(x => !string.IsNullOrWhiteSpace(x.LicenceNo));
     }
 }
 
