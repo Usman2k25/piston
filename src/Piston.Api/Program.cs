@@ -14,6 +14,32 @@ using Piston.Application;
 using Piston.Infrastructure;
 using Piston.Infrastructure.Persistence;
 
+// ---- Local convenience: pick up the git-ignored .env file (same Jwt__Key=... format Docker uses) ----
+// Looks in the working folder and its parents, and only fills variables that are not already set,
+// so real environment variables and user-secrets setups keep working unchanged.
+LoadDotEnv(Directory.GetCurrentDirectory());
+LoadDotEnv(AppContext.BaseDirectory);
+
+static void LoadDotEnv(string startFolder)
+{
+    for (var dir = new DirectoryInfo(startFolder); dir is not null; dir = dir.Parent)
+    {
+        var envFile = Path.Combine(dir.FullName, ".env");
+        if (!File.Exists(envFile)) continue;
+        foreach (var line in File.ReadAllLines(envFile))
+        {
+            var text = line.Trim();
+            if (text.Length == 0 || text[0] == '#') continue;
+            var eq = text.IndexOf('=');
+            if (eq <= 0) continue;
+            var key = text[..eq].Trim();
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+                Environment.SetEnvironmentVariable(key, text[(eq + 1)..].Trim().Trim('"'));
+        }
+        return;
+    }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Composition root: every layer registers its own services ----

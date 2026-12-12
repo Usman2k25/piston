@@ -57,7 +57,10 @@ The integration tests use the API's database and only create and delete `@test.p
 
 ## Run
 
-Run each command in its own terminal, from the repository root.
+Quickest: double-click `Start-Piston.bat` (starts the API and the web app and opens the browser). The API also reads
+the git-ignored `.env` file automatically, so user-secrets are optional.
+
+Or run each command in its own terminal, from the repository root.
 
 ```powershell
 dotnet run --project src/Piston.Api --launch-profile http
