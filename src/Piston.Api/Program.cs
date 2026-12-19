@@ -42,6 +42,13 @@ static void LoadDotEnv(string startFolder)
 
 var builder = WebApplication.CreateBuilder(args);
 
+// On Render the public address arrives as RENDER_EXTERNAL_URL; use it for QR-code links unless App:PublicWebUrl is set.
+if (string.IsNullOrWhiteSpace(builder.Configuration["App:PublicWebUrl"])
+    && Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL") is { Length: > 0 } renderUrl)
+{
+    builder.Configuration["App:PublicWebUrl"] = renderUrl;
+}
+
 // ---- Composition root: every layer registers its own services ----
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

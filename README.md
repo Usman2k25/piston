@@ -137,6 +137,22 @@ docker run -d --name piston --env-file .env -p 8088:8080 piston-api
 Open http://localhost:8088 (PWA) and http://localhost:8088/swagger. Port 8088, because Steam uses 8080 on this PC.
 Details, evidence and the DNS fix: `docs/explain/phase-8.md`.
 
+## Deploy (Render, free)
+
+`render.yaml` is a Render Blueprint: one free Docker web service (Singapore, the closest region to the Supabase
+database in Tokyo) built from `src/Piston.Api/Dockerfile`. It serves the API, Swagger and the PWA on one URL.
+The database and file storage stay on Supabase.
+
+1. Sign in at https://render.com with GitHub.
+2. **New → Blueprint**, pick this repository, and fill in each secret it asks for with the same value as in `.env`.
+3. **Apply.** The first build takes about 10 minutes. The site is `https://piston-XXXX.onrender.com`
+   (`/swagger` for the API, `/health` for a quick check).
+
+Every push to `main` redeploys. QR-code links use Render's `RENDER_EXTERNAL_URL` automatically.
+Free plan: 512 MB RAM (Piston uses about 300 MB with the AI model loaded) and the service sleeps after
+15 minutes without visits, so the first request after that takes about a minute. Open the site a few minutes
+before a demo.
+
 ## Docs
 
 | File | What |

@@ -1,0 +1,44 @@
+# Render Blueprint: deploys Piston (API + PWA in one Docker image) on Render's free plan.
+# Render dashboard -> New -> Blueprint -> pick this repository. It asks for each "sync: false" value once;
+# copy them from your local .env. Pushing to main redeploys automatically.
+services:
+  - type: web
+    name: piston
+    runtime: docker
+    plan: free
+    region: singapore # closest Render region to the Supabase database (Tokyo)
+    branch: main
+    dockerfilePath: ./src/Piston.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # The container listens on 8080 (see the Dockerfile).
+      - key: PORT
+        value: "8080"
+      # Workstation GC uses far less memory than server GC: the free plan has 512 MB.
+      - key: DOTNET_gcServer
+        value: "0"
+      - key: DOTNET_GCConserveMemory
+        value: "5"
+      # Secrets: entered in the Render dashboard, never committed.
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Supabase__Url
+        sync: false
+      - key: Supabase__ServiceKey
+        sync: false
+      - key: Supabase__PublishableKey
+        sync: false
+      - key: Groq__ApiKey
+        sync: false
+      - key: Jwt__Key
+        sync: false
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Seed__DemoData
+        sync: false
+      - key: Seed__DemoPassword
+        sync: false
