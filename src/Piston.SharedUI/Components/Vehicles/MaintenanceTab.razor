@@ -89,7 +89,7 @@
                                 {
                                     <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => ConfirmAsync(i)" Disabled="_busy">Confirm</MudButton>
                                 }
-                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(i)" Disabled="_busy" aria-label="Remove interval" />
+                                <HoldToConfirm OnConfirm="() => DeleteAsync(i)" Disabled="_busy" Label="Remove" />
                             </td>
                         </tr>
                     }

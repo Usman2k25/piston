@@ -58,7 +58,7 @@
                                 else
                                 {
                                     <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(r)" aria-label="Edit reading" />
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Disabled="_busy" OnClick="() => DeleteAsync(r)" aria-label="Delete reading" />
+                                    <HoldToConfirm OnConfirm="() => DeleteAsync(r)" Disabled="_busy" Label="Delete" />
                                 }
                             }
                         </td>
@@ -111,8 +111,7 @@
 
     private async Task DeleteAsync(OdometerReadingResponse r)
     {
-        var ok = await Dialogs.ShowMessageBoxAsync("Delete reading?", $"Delete the reading of {Fmt.Km(r.ReadingKm)} from {Fmt.Date(r.RecordedAt)}? The other readings are checked again.", yesText: "Delete", cancelText: "Cancel");
-        if (ok == true)
+        // Holding the delete button is the confirmation.
         {
             await ChangeAsync(async () =>
             {

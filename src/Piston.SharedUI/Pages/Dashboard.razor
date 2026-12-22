@@ -27,10 +27,11 @@
     }
     else if (_summary is null)
     {
-        <MudProgressLinear Indeterminate Color="Color.Primary" />
+        <SkeletonReveal Loading Kind="stats" Count="6" />
     }
     else
     {
+        <div class="skel-reveal">
         <MudGrid Spacing="3">
             <MudItem xs="6" md="4" lg="2">
                 <StatCard Label="Cars" Icon="@Icons.Material.Outlined.DirectionsCar" Value="@_summary.Vehicles.ToString()"
@@ -113,6 +114,7 @@
                 </MudPaper>
             </MudItem>
         </MudGrid>
+        </div>
 
         <DashboardRecordsTable @ref="_table" Vehicles="_vehicles" />
     }

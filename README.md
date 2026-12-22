@@ -78,10 +78,15 @@ dotnet run --project src/Piston.Mobile -f net10.0-windows10.0.19041.0
 - Web PWA: http://localhost:5090
 - The third command runs the Windows app.
 
-**Android emulator:** start one from Android Studio, then run `dotnet build src/Piston.Mobile -t:Run -f net10.0-android`.
-It reaches the API at `http://10.0.2.2:5080`.
+**Mobile app API address:** by default the app uses the live API at https://piston-025u.onrender.com, so it
+works on any network. A phone that saved another address keeps it until you reset it in **Settings → API server
+address**, then restart the app.
 
-**A real phone on the same Wi-Fi:**
+**Android emulator against the local API:** start one from Android Studio, then run
+`dotnet build src/Piston.Mobile -t:Run -f net10.0-android`. In the app's Settings, set the API address to
+`http://10.0.2.2:5080`, then restart the app.
+
+**A real phone against the local API (same Wi-Fi):**
 1. Run the API with `--launch-profile lan` and allow it through Windows Firewall.
 2. Find the laptop's IPv4 address with `ipconfig`.
 3. In the app, open **Settings → API server address**, enter `http://<that address>:5080`, then restart the app.

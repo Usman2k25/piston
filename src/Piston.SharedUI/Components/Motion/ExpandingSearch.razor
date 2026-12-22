@@ -1,0 +1,68 @@
+@* A search icon that unrolls into a field; the icon slides aside to the left edge. Esc or an empty blur rolls it back. *@
+@inject IJSRuntime JS
+
+<div class="xsearch @(Open ? "is-open" : null)" style="--xsearch-width:@(Width)px">
+    <button type="button" class="xsearch-icon" aria-label="Search" tabindex="@(Open ? -1 : 0)" @onclick="OpenAsync">
+        <MudIcon Icon="@Icons.Material.Outlined.Search" Size="Size.Small" />
+    </button>
+    <input @ref="_input" class="xsearch-input" type="search" placeholder="@Placeholder" aria-label="@Placeholder"
+           tabindex="@(Open ? 0 : -1)" value="@Value" @oninput="OnInput" @onkeydown="OnKey" @onblur="OnBlur" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="xsearch-clear" aria-label="Clear search" @onclick="ClearAsync">
+            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter] public string Placeholder { get; set; } = "Search";
+
+    [Parameter] public int Width { get; set; } = 260;
+
+    private ElementReference _input;
+    private bool _open;
+
+    private bool Open => _open || !string.IsNullOrEmpty(Value);
+
+    private async Task OpenAsync()
+    {
+        _open = true;
+        await Task.Delay(60);
+        await _input.FocusAsync();
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await ClearAsync();
+            _open = false;
+        }
+    }
+
+    private void OnBlur()
+    {
+        if (string.IsNullOrEmpty(Value))
+        {
+            _open = false;
+        }
+    }
+
+    private async Task ClearAsync()
+    {
+        Value = null;
+        await ValueChanged.InvokeAsync(null);
+        await _input.FocusAsync();
+    }
+}

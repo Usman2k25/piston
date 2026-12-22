@@ -95,3 +95,433 @@ html, body {
   .mud-nav-link { min-height: 46px; }
   .mud-container { padding-left: 12px; padding-right: 12px; }
 }
+
+/* ======================================================================
+   Polish: softer surfaces, lift on hover, pages that ease in.
+   ====================================================================== */
+
+.mud-main-content > .mud-container {
+  animation: piston-page-in .45s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+@keyframes piston-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.mud-paper-outlined, .mud-card {
+  transition: transform .25s cubic-bezier(.2, .7, .2, 1), box-shadow .25s ease, border-color .2s ease;
+}
+
+a .mud-paper-outlined:hover, .mud-card:has(a:hover), a:hover > .mud-paper-outlined {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
+}
+
+h1.mud-typography-h4 {
+  font-size: 2.25rem;
+  letter-spacing: -.03em;
+}
+
+.mud-button-root.mud-button {
+  transition: transform .2s cubic-bezier(.2, .7, .2, 1), opacity .2s ease, background-color .2s ease;
+}
+
+.mud-button-root.mud-button:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+::selection {
+  background: var(--mud-palette-primary);
+  color: var(--mud-palette-primary-text);
+}
+
+/* ======================================================================
+   Magnetic button (piston-motion.js moves it; this makes the return springy).
+   ====================================================================== */
+
+[data-magnetic], [data-magnetic] .mud-button-label {
+  transition: transform .45s cubic-bezier(.3, 1.6, .5, 1) !important;
+  will-change: transform;
+}
+
+[data-magnetic].is-magnet, [data-magnetic].is-magnet .mud-button-label {
+  transition: transform .12s ease-out !important;
+}
+
+/* ======================================================================
+   Origin-aware menus: popovers grow from where you clicked.
+   ====================================================================== */
+
+.mud-popover.piston-grow {
+  animation: piston-grow .28s cubic-bezier(.2, .9, .25, 1.1) both;
+}
+
+@keyframes piston-grow {
+  from { scale: .55; opacity: 0; filter: blur(2px); }
+  to { scale: 1; opacity: 1; filter: none; }
+}
+
+/* ======================================================================
+   Toggle squash: the knob stretches while it slides, then lands round.
+   ====================================================================== */
+
+.mud-switch .mud-switch-thumb-small,
+.mud-switch .mud-switch-thumb-medium,
+.mud-switch .mud-switch-thumb-large {
+  transition: width .18s ease, margin .18s ease, transform .38s cubic-bezier(.3, 1.5, .5, 1) !important;
+}
+
+/* Two names so the animation restarts on every flip, in both directions. */
+.mud-switch-base.mud-checked [class*="mud-switch-thumb-"] { animation: piston-squash-on .46s cubic-bezier(.3, 1.4, .5, 1); }
+.mud-switch-base:not(.mud-checked) [class*="mud-switch-thumb-"] { animation: piston-squash-off .46s cubic-bezier(.3, 1.4, .5, 1); }
+.mud-switch-span:active [class*="mud-switch-thumb-"] { scale: 1.25 .9; transition: scale .15s ease; }
+
+@keyframes piston-squash-on {
+  0% { scale: 1 1; transform-origin: right center; }
+  35% { scale: 1.5 .8; transform-origin: right center; }
+  70% { scale: .92 1.06; }
+  100% { scale: 1 1; }
+}
+
+@keyframes piston-squash-off {
+  0% { scale: 1 1; transform-origin: left center; }
+  35% { scale: 1.5 .8; transform-origin: left center; }
+  70% { scale: .92 1.06; }
+  100% { scale: 1 1; }
+}
+
+
+/* ======================================================================
+   Hold to confirm (HoldToConfirm.razor).
+   ====================================================================== */
+
+.hold-confirm {
+  position: relative;
+  overflow: hidden;
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mud-palette-action-default);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color .2s ease, transform .2s ease, color .2s ease;
+}
+
+.hold-confirm:hover { background: var(--mud-palette-action-default-hover); }
+.hold-confirm:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.hold-confirm:disabled { opacity: .4; cursor: default; }
+
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mud-palette-error);
+  transform: translateY(100%);
+  transition: transform .35s cubic-bezier(.4, 0, .2, 1); /* drains back */
+}
+
+.hold-icon { position: relative; display: inline-flex; transition: color .2s ease; }
+
+.hold-confirm.is-holding { transform: scale(1.12); color: var(--mud-palette-error); }
+
+.hold-confirm.is-holding .hold-fill {
+  transform: translateY(0);
+  transition: transform var(--hold-ms) cubic-bezier(.45, .05, .55, .95);
+}
+
+.hold-confirm.is-holding .hold-icon {
+  color: #fff;
+  transition: color 0s linear calc(var(--hold-ms) * .45);
+}
+
+.hold-confirm.is-hint { animation: hold-nudge .4s ease; }
+
+@keyframes hold-nudge {
+  20% { transform: translateX(-3px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(1px); }
+}
+
+/* ======================================================================
+   Segmented control with a gliding pill (SegmentedControl.razor).
+   ====================================================================== */
+
+.seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--seg-count), 1fr);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--mud-palette-background-gray);
+  isolation: isolate;
+}
+
+.seg-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  margin: 0 4px;
+  border-radius: 9px;
+  background: var(--mud-palette-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 3px 10px rgba(0, 0, 0, .08);
+  z-index: -1;
+}
+
+/* Front edge first, back edge catches up. */
+.seg-pill.to-right { transition: right .26s cubic-bezier(.3, .8, .3, 1), left .42s cubic-bezier(.3, .8, .3, 1) .07s; }
+.seg-pill.to-left { transition: left .26s cubic-bezier(.3, .8, .3, 1), right .42s cubic-bezier(.3, .8, .3, 1) .07s; }
+
+.seg-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--mud-palette-text-secondary);
+  cursor: pointer;
+  border-radius: 9px;
+  transition: color .2s ease;
+}
+
+.seg-option.is-selected { color: var(--mud-palette-text-primary); font-weight: 600; }
+.seg-option:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+
+/* ======================================================================
+   Expanding search (ExpandingSearch.razor).
+   ====================================================================== */
+
+.xsearch {
+  position: relative;
+  height: 40px;
+  width: 40px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  overflow: hidden;
+  transition: width .45s cubic-bezier(.3, .9, .3, 1), background-color .3s ease, border-color .3s ease;
+}
+
+.xsearch.is-open {
+  width: var(--xsearch-width);
+  max-width: 100%;
+  background: var(--mud-palette-surface);
+  border-color: var(--mud-palette-lines-inputs);
+}
+
+.xsearch-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mud-palette-text-primary);
+  cursor: pointer;
+  transition: transform .45s cubic-bezier(.3, 1.3, .4, 1), background-color .2s ease;
+}
+
+.xsearch:not(.is-open) .xsearch-icon:hover { background: var(--mud-palette-action-default-hover); }
+.xsearch.is-open .xsearch-icon { transform: rotate(-90deg) scale(.9); pointer-events: none; color: var(--mud-palette-text-secondary); }
+
+.xsearch-input {
+  position: absolute;
+  inset: 0 34px 0 38px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--mud-palette-text-primary);
+  opacity: 0;
+  transform: translateX(16px);
+  transition: opacity .25s ease .1s, transform .4s cubic-bezier(.3, .9, .3, 1) .05s;
+}
+
+.xsearch-input::-webkit-search-cancel-button { display: none; }
+.xsearch.is-open .xsearch-input { opacity: 1; transform: none; }
+
+.xsearch-clear {
+  position: absolute;
+  right: 6px;
+  top: 7px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mud-palette-background-gray);
+  color: var(--mud-palette-text-secondary);
+  cursor: pointer;
+}
+
+/* ======================================================================
+   Skeleton handoff (SkeletonReveal.razor).
+   ====================================================================== */
+
+.skel {
+  display: grid;
+  gap: 24px;
+}
+
+.skel-cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.skel-stats { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+
+.skel-block {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--mud-palette-lines-default);
+  background: var(--mud-palette-surface);
+  animation: piston-page-in .4s ease both;
+}
+
+.skel-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--mud-palette-background-gray) 0%, var(--mud-palette-background-gray) 40%,
+              var(--mud-palette-lines-default) 50%, var(--mud-palette-background-gray) 60%, var(--mud-palette-background-gray) 100%);
+  background-size: 300% 100%;
+  animation: skel-shimmer 1.4s linear infinite;
+}
+
+.skel-media { height: 150px; margin: -16px -16px 6px; border-radius: 14px 14px 0 0; }
+.skel-big { height: 26px; }
+
+@keyframes skel-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* The shimmer band sweeps across and leaves the real content behind it. */
+.skel-reveal {
+  -webkit-mask-image: linear-gradient(100deg, #000 0%, #000 40%, rgba(0, 0, 0, .25) 50%, transparent 60%);
+  mask-image: linear-gradient(100deg, #000 0%, #000 40%, rgba(0, 0, 0, .25) 50%, transparent 60%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  animation: skel-handoff .9s cubic-bezier(.4, 0, .2, 1) both;
+}
+
+@keyframes skel-handoff {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+
+/* ======================================================================
+   Button to progress: the button collapses into a progress bar, then turns back.
+   Wrap a full-width submit button in <div class="btp @(busy ? "is-busy" : null)">.
+   ====================================================================== */
+
+.btp {
+  position: relative;
+  height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.btp .mud-button-root.mud-button {
+  width: 100%;
+  height: 48px;
+  overflow: hidden;
+  transition: height .4s cubic-bezier(.3, .9, .3, 1), background-color .3s ease, transform .2s ease !important;
+}
+
+.btp .mud-button-label { transition: opacity .2s ease, transform .3s ease; }
+
+.btp.is-busy .mud-button-root.mud-button {
+  height: 6px;
+  min-height: 6px !important;
+  padding: 0;
+  background: var(--mud-palette-background-gray) !important;
+}
+
+.btp.is-busy .mud-button-label { opacity: 0; transform: scale(.8); }
+
+.btp.is-busy .mud-button-root.mud-button::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  border-radius: 999px;
+  background: var(--mud-palette-primary);
+  animation: btp-run 1.1s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+
+@keyframes btp-run {
+  from { left: -40%; }
+  to { left: 100%; }
+}
+
+/* Reduced motion: keep the small, user-started effects above, drop only the ambient page entrance. */
+@media (prefers-reduced-motion: reduce) {
+  .mud-main-content > .mud-container { animation: none; }
+}
+
+/* ======================================================================
+   Sign-in / sign-up form (inside AuthLayout).
+   ====================================================================== */
+
+.auth-head { margin-bottom: 28px; }
+.auth-head .auth-title { font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; margin-bottom: 6px; }
+
+.auth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.auth-row > * { min-width: 0; }
+
+@media (max-width: 520px) {
+  .auth-row { grid-template-columns: 1fr; }
+  .auth-head .auth-title { font-size: 1.85rem; }
+}
+
+.auth-form .mud-input-control { margin-top: 0; }
+.auth-form .mud-input-outlined-border { border-radius: 12px !important; }
+.auth-form .mud-input.mud-input-outlined { background: var(--mud-palette-surface); }
+
+.auth-note { display: flex; align-items: center; gap: 6px; margin-top: -6px; }
+
+.auth-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 8px 14px 16px;
+  border-radius: 12px !important;
+}
+
+.auth-alert { border-radius: 12px; }
+
+.auth-link { font-weight: 600; color: var(--mud-palette-text-primary) !important; }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mud-palette-text-secondary);
+  font-size: .8rem;
+}
+
+.auth-divider::before, .auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--mud-palette-lines-default);
+}

@@ -99,7 +99,7 @@
                         @if (!ReadOnly)
                         {
                             <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(s)" aria-label="Edit" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(s)" aria-label="Delete" />
+                            <HoldToConfirm OnConfirm="() => DeleteAsync(s)" Label="Delete" />
                         }
                     </MudStack>
                 </MudStack>
@@ -200,12 +200,6 @@
 
     private async Task DeleteAsync(ServiceRecordResponse s)
     {
-        if (await Dialogs.ShowMessageBoxAsync("Delete service?", $"{s.Title} on {Fmt.Date(s.Date)} ({Fmt.Pkr(s.TotalCost)}).",
-                yesText: "Delete", cancelText: "Cancel") != true)
-        {
-            return;
-        }
-
         try
         {
             await RecordsApi.DeleteServiceAsync(s.Id);

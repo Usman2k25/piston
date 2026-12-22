@@ -35,11 +35,9 @@ public static class MauiProgram
     }
 
     /// <summary>
-    /// Built-in API address: the development machine over plain HTTP (no dev certificate to trust). The Android
-    /// emulator reaches the host PC at 10.0.2.2. A real phone uses the laptop's Wi-Fi address, set in Settings.
+    /// Built-in API address: the live deployment on Render (render.yaml), so the app works on any network.
+    /// For local development set the address in Settings: http://10.0.2.2:5080/ from the Android emulator,
+    /// http://localhost:5080/ on Windows, or the laptop's Wi-Fi address from a real phone.
     /// </summary>
-    private static Uri DefaultApiAddress() =>
-        DeviceInfo.Platform == DevicePlatform.Android
-            ? new Uri("http://10.0.2.2:5080/")
-            : new Uri("http://localhost:5080/");
+    private static Uri DefaultApiAddress() => new("https://piston-025u.onrender.com/");
 }

@@ -72,7 +72,7 @@
                                 <MudIconButton Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" OnClick="() => OpenAsync(d)" aria-label="Open" />
                                 @if (Vehicle.Status != VehicleStatus.Sold)
                                 {
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(d)" aria-label="Delete" />
+                                    <HoldToConfirm OnConfirm="() => DeleteAsync(d)" Label="Delete" />
                                 }
                             </td>
                         </tr>
@@ -182,12 +182,6 @@
 
     private async Task DeleteAsync(DocumentResponse d)
     {
-        if (await Dialogs.ShowMessageBoxAsync("Delete document?", $"{d.FileName} will be removed for good.",
-                yesText: "Delete", cancelText: "Cancel") != true)
-        {
-            return;
-        }
-
         try
         {
             await DocumentsApi.DeleteAsync(d.Id);

@@ -7,9 +7,12 @@
 <MudStack Spacing="4">
     <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
         <MudText Typo="Typo.h4" HtmlTag="h1">Vehicles</MudText>
+        <MudStack Row Spacing="2" AlignItems="AlignItems.Center">
+        <ExpandingSearch @bind-Value="_search" Placeholder="Make, model or reg no." />
         <MudButton Href="vehicles/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
             Add vehicle
         </MudButton>
+        </MudStack>
     </MudStack>
 
     <PortfolioCard />
@@ -20,7 +23,7 @@
     }
     else if (_vehicles is null)
     {
-        <MudProgressLinear Indeterminate Color="Color.Primary" />
+        <SkeletonReveal Loading Kind="cards" Count="6" />
     }
     else if (_vehicles.Count == 0)
     {
@@ -30,10 +33,15 @@
             <MudButton Href="vehicles/new" Variant="Variant.Filled" Color="Color.Primary">Add vehicle</MudButton>
         </MudPaper>
     }
+    else if (!Shown.Any())
+    {
+        <MudText Color="Color.Secondary" Class="py-6" Align="Align.Center">No cars match "@_search".</MudText>
+    }
     else
     {
+        <SkeletonReveal>
         <MudGrid Spacing="3">
-            @foreach (var v in _vehicles)
+            @foreach (var v in Shown)
             {
                 <MudItem xs="12" sm="6" lg="4">
                     <MudCard Outlined Class="piston-vehicle-card">
@@ -59,6 +67,7 @@
                 </MudItem>
             }
         </MudGrid>
+        </SkeletonReveal>
     }
 </MudStack>
 </div>
@@ -66,6 +75,12 @@
 @code {
     private IReadOnlyList<VehicleResponse>? _vehicles;
     private string? _error;
+    private string? _search;
+
+    private IEnumerable<VehicleResponse> Shown => string.IsNullOrWhiteSpace(_search)
+        ? _vehicles ?? []
+        : (_vehicles ?? []).Where(v => $"{v.Year} {v.Make} {v.Model} {v.Variant} {v.RegistrationNo}"
+            .Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {

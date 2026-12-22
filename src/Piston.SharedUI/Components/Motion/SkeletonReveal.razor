@@ -1,0 +1,40 @@
+@* While loading: shimmering placeholder blocks. When the data arrives the same shimmer sweeps across
+   and uncovers the real content, so there is no hard swap. *@
+
+@if (Loading)
+{
+    <div class="skel skel-@Kind" aria-busy="true" aria-label="Loading">
+        @for (var i = 0; i < Count; i++)
+        {
+            <div class="skel-block" style="animation-delay:@(i * 80)ms">
+                @if (Kind == "cards")
+                {
+                    <div class="skel-line skel-media"></div>
+                    <div class="skel-line" style="width:70%"></div>
+                    <div class="skel-line" style="width:45%"></div>
+                }
+                else
+                {
+                    <div class="skel-line" style="width:40%"></div>
+                    <div class="skel-line skel-big" style="width:60%"></div>
+                    <div class="skel-line" style="width:80%"></div>
+                }
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="skel-reveal">@ChildContent</div>
+}
+
+@code {
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>"cards" (photo cards) or "stats" (number tiles).</summary>
+    [Parameter] public string Kind { get; set; } = "cards";
+
+    [Parameter] public int Count { get; set; } = 6;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

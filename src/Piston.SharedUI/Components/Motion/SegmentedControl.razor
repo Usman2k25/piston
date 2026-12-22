@@ -1,0 +1,42 @@
+@* Apple-style segmented picker. The pill glides: its front edge moves first and the back edge catches up. *@
+
+<div class="seg" role="radiogroup" aria-label="@AriaLabel" style="--seg-count:@Options.Count">
+    <span class="seg-pill @(_movingRight ? "to-right" : "to-left")" aria-hidden="true"
+          style="left:calc(@Index * 100% / @Options.Count);right:calc(@(Options.Count - Index - 1) * 100% / @Options.Count)"></span>
+    @foreach (var option in Options)
+    {
+        var selected = option.Value == Value;
+        <button type="button" role="radio" aria-checked="@(selected ? "true" : "false")"
+                class="seg-option @(selected ? "is-selected" : null)" @onclick="() => SelectAsync(option.Value)">
+            @if (option.Icon is not null)
+            {
+                <MudIcon Icon="@option.Icon" Size="Size.Small" />
+            }
+            <span>@option.Text</span>
+        </button>
+    }
+</div>
+
+@code {
+    public sealed record Option(string Value, string Text, string? Icon = null);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Option> Options { get; set; } = [];
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public string? AriaLabel { get; set; }
+
+    private bool _movingRight = true;
+
+    private int Index => Math.Max(0, Options.ToList().FindIndex(o => o.Value == Value));
+
+    private async Task SelectAsync(string value)
+    {
+        var next = Options.ToList().FindIndex(o => o.Value == value);
+        _movingRight = next >= Index;
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+}

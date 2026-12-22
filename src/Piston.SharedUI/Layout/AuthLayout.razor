@@ -1,5 +1,7 @@
-@* Centred card layout for the sign-in and sign-up pages (no navigation drawer). *@
+@* Split layout for the sign-in and sign-up pages: a black showcase panel on the left, the form on the right.
+   On phones the black panel shrinks to a short header above the form. *@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject ThemeState ThemeMode
 
 <MudThemeProvider Theme="_theme" IsDarkMode="ThemeMode.IsDark" />
@@ -7,16 +9,48 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<div class="piston-auth-page">
-    <div class="piston-auth-card">
-        <div class="piston-brand mb-6">
-            <span class="piston-brand-mark" aria-hidden="true"></span>
-            <MudText Typo="Typo.h5" Class="piston-brand-text">Piston</MudText>
+<div class="auth-shell">
+    <aside class="auth-hero" aria-hidden="true">
+        <div class="auth-hero-glow"></div>
+        <div class="auth-hero-grid"></div>
+
+        <div class="auth-hero-top">
+            <span class="auth-mark"></span>
+            <span class="auth-wordmark">Piston</span>
         </div>
-        @Body
-    </div>
+
+        <div class="auth-hero-body">
+            <p class="auth-eyebrow">Garage. Rentals. Records.</p>
+            <h2 class="auth-headline">Every car.<br /><span>Every kilometre.</span></h2>
+            <p class="auth-lede">
+                Service history, fuel, documents and rentals for your whole fleet, in one calm place.
+            </p>
+
+            <ul class="auth-points">
+                <li><span class="auth-dot"></span>Digital vehicle passports with QR sharing</li>
+                <li><span class="auth-dot"></span>Bookings, payments and receipts in a tap</li>
+                <li><span class="auth-dot"></span>An AI assistant that reads your invoices</li>
+            </ul>
+        </div>
+
+        <div class="auth-hero-foot">© @DateTime.Now.Year Piston · Made in Lahore</div>
+    </aside>
+
+    <main class="auth-panel">
+        <div class="auth-panel-top">
+            <MudIconButton Icon="@(ThemeMode.IsDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+                           Size="Size.Small" OnClick="ThemeMode.Toggle" aria-label="Toggle light or dark theme" />
+        </div>
+        <div class="auth-form">
+            @Body
+        </div>
+    </main>
 </div>
 
 @code {
     private readonly MudTheme _theme = PistonTheme.Create();
+
+    protected override void OnInitialized() => ThemeMode.Changed += StateHasChanged;
+
+    public void Dispose() => ThemeMode.Changed -= StateHasChanged;
 }

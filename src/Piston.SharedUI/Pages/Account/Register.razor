@@ -7,25 +7,30 @@
 
 <PageTitle>Create account · Piston</PageTitle>
 
-<MudPaper Outlined Class="pa-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">Create your account</MudText>
+<div class="auth-head">
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="auth-title">Create your account</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Secondary">It takes a minute. You can change these details later.</MudText>
+</div>
 
-    <EditForm Model="_model" OnValidSubmit="SubmitAsync">
-        <DataAnnotationsValidator />
-        <MudStack Spacing="3">
-            <MudRadioGroup T="string" @bind-Value="_model.AccountType">
-                <MudRadio Value="@("Customer")" Color="Color.Primary">I want to rent a car</MudRadio>
-                <MudRadio Value="@("Owner")" Color="Color.Primary">I am a mechanic / car owner</MudRadio>
-            </MudRadioGroup>
+<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+    <DataAnnotationsValidator />
+    <MudStack Spacing="4">
+        <SegmentedControl Options="AccountTypes" @bind-Value="_model.AccountType" AriaLabel="Account type" />
 
-            <MudTextField @bind-Value="_model.DisplayName" For="() => _model.DisplayName" Label="Full name"
-                          Variant="Variant.Outlined" autocomplete="name" />
-            <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
-                          Variant="Variant.Outlined" autocomplete="username" />
-            <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password" InputType="InputType.Password"
-                          HelperText="At least 8 characters with a letter and a digit." Variant="Variant.Outlined"
-                          autocomplete="new-password" />
-            <MudSelect T="string" @bind-Value="_model.City" For="() => _model.City" Label="City" Variant="Variant.Outlined">
+        <MudTextField @bind-Value="_model.DisplayName" For="() => _model.DisplayName" Label="Full name"
+                      Variant="Variant.Outlined" autocomplete="name" />
+        <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
+                      Variant="Variant.Outlined" autocomplete="username" />
+        <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password"
+                      InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                      HelperText="At least 8 characters with a letter and a digit." Variant="Variant.Outlined"
+                      Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                      OnAdornmentClick="() => _showPassword = !_showPassword" AdornmentAriaLabel="Show or hide password"
+                      autocomplete="new-password" />
+
+        <div class="auth-row">
+            <MudSelect T="string" @bind-Value="_model.City" For="() => _model.City" Label="City" Variant="Variant.Outlined"
+                       AnchorOrigin="Origin.BottomCenter">
                 @foreach (var city in Lists.Cities)
                 {
                     <MudSelectItem T="string" Value="@city">@city</MudSelectItem>
@@ -33,40 +38,53 @@
             </MudSelect>
             <MudTextField @bind-Value="_model.Phone" For="() => _model.Phone" Label="Mobile number" Variant="Variant.Outlined"
                           Mask="Lists.PhoneMask" Placeholder="0300-1234567" InputType="InputType.Telephone" autocomplete="tel" />
+        </div>
 
-            @if (_model.AccountType == "Customer")
-            {
+        @if (_model.AccountType == "Customer")
+        {
+            <div class="auth-row">
                 <MudTextField @bind-Value="_model.Cnic" For="() => _model.Cnic" Label="CNIC" Variant="Variant.Outlined"
                               Mask="Lists.CnicMask" Placeholder="35202-1234567-1" />
-                <MudTextField @bind-Value="_model.LicenceNo" For="() => _model.LicenceNo" Label="Driving licence number"
+                <MudTextField @bind-Value="_model.LicenceNo" For="() => _model.LicenceNo" Label="Driving licence no."
                               Variant="Variant.Outlined" Placeholder="LHR-123456" />
-            }
-            else
-            {
-                <MudSwitch @bind-Value="_model.IsReseller" Color="Color.Primary" Label="I also buy and sell cars" />
-            }
+            </div>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="auth-note">
+                <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" /> Your CNIC and licence are only shown to the owner you rent from.
+            </MudText>
+        }
+        else
+        {
+            <MudPaper Outlined Class="auth-option">
+                <div>
+                    <MudText Typo="Typo.subtitle2">I also buy and sell cars</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Adds profit tracking and a sold status.</MudText>
+                </div>
+                <MudSwitch @bind-Value="_model.IsReseller" Color="Color.Primary" aria-label="I also buy and sell cars" />
+            </MudPaper>
+        }
 
-            @if (_error is not null)
-            {
-                <MudAlert Severity="Severity.Error" Dense>
-                    @_error
-                    @foreach (var line in _fieldErrors)
-                    {
-                        <div>@line</div>
-                    }
-                </MudAlert>
-            }
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="auth-alert">
+                @_error
+                @foreach (var line in _fieldErrors)
+                {
+                    <div>@line</div>
+                }
+            </MudAlert>
+        }
 
+        <div class="btp @(_busy ? "is-busy" : null)" aria-live="polite">
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
-                       Disabled="_busy" FullWidth>
+                       Disabled="_busy" FullWidth data-magnetic>
                 @(_busy ? "Creating account…" : "Create account")
             </MudButton>
-            <MudText Typo="Typo.body2" Align="Align.Center">
-                Already have an account? <MudLink Href="login">Sign in</MudLink>
-            </MudText>
-        </MudStack>
-    </EditForm>
-</MudPaper>
+        </div>
+        <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary">
+            Already have an account? <MudLink Href="@LoginHref" Typo="Typo.body2" Class="auth-link">Sign in</MudLink>
+        </MudText>
+    </MudStack>
+</EditForm>
 
 @code {
     [SupplyParameterFromQuery]
@@ -76,6 +94,15 @@
     private string? _error;
     private IReadOnlyList<string> _fieldErrors = [];
     private bool _busy;
+    private bool _showPassword;
+
+    private static readonly IReadOnlyList<SegmentedControl.Option> AccountTypes =
+    [
+        new("Customer", "Rent a car", Icons.Material.Outlined.Key),
+        new("Owner", "Owner / mechanic", Icons.Material.Outlined.Build),
+    ];
+
+    private string LoginHref => string.IsNullOrEmpty(ReturnUrl) ? "login" : $"login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
 
     private async Task SubmitAsync()
     {

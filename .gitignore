@@ -41,3 +41,6 @@ src/Piston.Api/wwwroot/*
 !src/Piston.Web/wwwroot/appsettings.Development.json
 
 secrets-backup/
+
+# Private logins document (real passwords)
+Piston-Logins-and-Links.docx

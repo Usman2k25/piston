@@ -1,0 +1,85 @@
+@* A safer delete: press and hold until the button fills. Letting go early drains it back and nothing happens.
+   Works with mouse, touch and keyboard (hold Enter or Space). *@
+@implements IDisposable
+
+<MudTooltip Text="@($"Hold to {Label.ToLowerInvariant()}")" Delay="400">
+    <button type="button"
+            class="hold-confirm @(_holding ? "is-holding" : null) @(_hint ? "is-hint" : null)"
+            style="--hold-ms:@(Duration)ms"
+            disabled="@Disabled"
+            aria-label="@($"Hold to {Label.ToLowerInvariant()}")"
+            @onpointerdown="Start" @onpointerup="Release" @onpointerleave="Release" @onpointercancel="Release"
+            @onkeydown="KeyDown" @onkeyup="KeyUp" @oncontextmenu:preventDefault="true">
+        <span class="hold-fill" aria-hidden="true"></span>
+        <span class="hold-icon"><MudIcon Icon="@Icon" Size="Size.Small" /></span>
+    </button>
+</MudTooltip>
+
+@code {
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Delete";
+
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Delete;
+
+    [Parameter] public int Duration { get; set; } = 1100;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    private CancellationTokenSource? _cts;
+    private bool _holding;
+    private bool _hint;
+    private DateTime _pressedAt;
+
+    private async Task Start()
+    {
+        if (Disabled || _holding)
+        {
+            return;
+        }
+
+        _holding = true;
+        _hint = false;
+        _pressedAt = DateTime.UtcNow;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(Duration, _cts.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        _holding = false;
+        _cts = null;
+        await OnConfirm.InvokeAsync();
+    }
+
+    private async Task Release()
+    {
+        if (!_holding)
+        {
+            return;
+        }
+
+        _holding = false;
+        _cts?.Cancel();
+        _cts = null;
+
+        // A quick tap: nudge the button so people learn it needs a hold.
+        if (DateTime.UtcNow - _pressedAt < TimeSpan.FromMilliseconds(300))
+        {
+            _hint = true;
+            StateHasChanged();
+            await Task.Delay(450);
+            _hint = false;
+        }
+    }
+
+    private Task KeyDown(KeyboardEventArgs e) => e.Key is "Enter" or " " && !e.Repeat ? Start() : Task.CompletedTask;
+
+    private Task KeyUp(KeyboardEventArgs e) => e.Key is "Enter" or " " ? Release() : Task.CompletedTask;
+
+    public void Dispose() => _cts?.Cancel();
+}

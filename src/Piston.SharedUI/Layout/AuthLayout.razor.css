@@ -1,43 +1,227 @@
-.piston-auth-page {
+/* Split screen: black showcase on the left (always black, in both themes), form on the right. */
+.auth-shell {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(420px, 46%) 1fr;
+  background: var(--mud-palette-surface);
+}
+
+/* ---------- Left: the black panel ---------- */
+.auth-hero {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 44px 56px;
+  background: #000;
+  color: #F5F5F7;
+  isolation: isolate;
+}
+
+/* Soft light from the top, like a product shot. */
+.auth-hero-glow {
+  position: absolute;
+  inset: -30% -20% auto -20%;
+  height: 90%;
+  background:
+    radial-gradient(ellipse 50% 45% at 30% 40%, rgba(255, 255, 255, .16), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 75% 25%, rgba(140, 140, 160, .14), transparent 70%);
+  filter: blur(10px);
+  z-index: -1;
+  animation: auth-drift 14s ease-in-out infinite alternate;
+}
+
+/* Faint grid, fading out towards the bottom. */
+.auth-hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 75%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 75%);
+  z-index: -1;
+}
+
+@keyframes auth-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(6%, 4%, 0) scale(1.08); }
+}
+
+.auth-hero-top {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-  background: var(--mud-palette-background);
+  gap: 12px;
 }
 
-.piston-auth-card {
-  width: 100%;
-  max-width: 420px;
+.auth-wordmark {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: .02em;
 }
 
-.piston-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.piston-brand-mark {
+/* Piston silhouette: crown + rings + rod. */
+.auth-mark {
   position: relative;
-  width: 22px;
-  height: 27px;
+  width: 20px;
+  height: 25px;
   border-radius: 3px 3px 1px 1px;
   background: linear-gradient(currentColor 0 55%, transparent 55% 62%, currentColor 62% 70%, transparent 70% 76%, currentColor 76% 84%, transparent 84%);
 }
 
-.piston-brand-mark::after {
+.auth-mark::after {
   content: "";
   position: absolute;
-  left: 9px;
-  top: 22px;
+  left: 8px;
+  top: 20px;
   width: 4px;
   height: 9px;
   background: currentColor;
 }
 
-::deep .piston-brand-text {
+.auth-hero-body {
+  max-width: 480px;
+  animation: auth-rise .7s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.auth-eyebrow {
+  margin: 0 0 18px;
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #86868B;
+}
+
+.auth-headline {
+  margin: 0;
+  font-size: clamp(2.6rem, 4.4vw, 4rem);
+  line-height: 1.04;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: -.035em;
+}
+
+.auth-headline span {
+  background: linear-gradient(90deg, #F5F5F7 0%, #8E8E93 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-lede {
+  margin: 22px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: #A1A1A6;
+  max-width: 420px;
+}
+
+.auth-points {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.auth-points li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: .95rem;
+  color: #D1D1D6;
+}
+
+.auth-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #F5F5F7;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .08);
+}
+
+.auth-hero-foot {
+  font-size: .78rem;
+  color: #636366;
+}
+
+/* ---------- Right: the form ---------- */
+.auth-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 24px 32px;
+  background: var(--mud-palette-surface);
+}
+
+.auth-panel-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.auth-form {
+  flex: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 0 48px;
+  animation: auth-rise .55s cubic-bezier(.2, .7, .2, 1) .05s both;
+}
+
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Phones and narrow windows ---------- */
+@media (max-width: 900px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-hero {
+    position: relative;
+    height: auto;
+    padding: 28px 24px 32px;
+  }
+
+  .auth-headline {
+    font-size: 2.1rem;
+  }
+
+  .auth-lede {
+    font-size: 1rem;
+    margin-top: 12px;
+  }
+
+  .auth-hero-body {
+    margin-top: 28px;
+  }
+
+  .auth-points,
+  .auth-hero-foot {
+    display: none;
+  }
+
+  .auth-panel {
+    min-height: 0;
+    padding: 12px 20px 32px;
+  }
+
+  .auth-form {
+    padding-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-hero-glow { animation: none; }
 }

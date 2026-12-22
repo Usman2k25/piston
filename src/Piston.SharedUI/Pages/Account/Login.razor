@@ -6,32 +6,41 @@
 
 <PageTitle>Sign in · Piston</PageTitle>
 
-<MudPaper Outlined Class="pa-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-1">Sign in</MudText>
+<div class="auth-head">
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="auth-title">Welcome back</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Secondary">Sign in to your Piston account.</MudText>
+</div>
 
-    <EditForm Model="_model" OnValidSubmit="SubmitAsync">
-        <DataAnnotationsValidator />
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
-                          Variant="Variant.Outlined" autocomplete="username" />
-            <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password" InputType="InputType.Password"
-                          Variant="Variant.Outlined" autocomplete="current-password" />
+<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+    <DataAnnotationsValidator />
+    <MudStack Spacing="4">
+        <MudTextField @bind-Value="_model.Email" For="() => _model.Email" Label="Email" InputType="InputType.Email"
+                      Variant="Variant.Outlined" autocomplete="username" />
+        <MudTextField @bind-Value="_model.Password" For="() => _model.Password" Label="Password"
+                      InputType="@(_showPassword ? InputType.Text : InputType.Password)" Variant="Variant.Outlined"
+                      Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                      OnAdornmentClick="() => _showPassword = !_showPassword" AdornmentAriaLabel="Show or hide password"
+                      autocomplete="current-password" />
 
-            @if (_error is not null)
-            {
-                <MudAlert Severity="Severity.Error" Dense>@_error</MudAlert>
-            }
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="auth-alert">@_error</MudAlert>
+        }
 
+        <div class="btp @(_busy ? "is-busy" : null)" aria-live="polite">
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
-                       Disabled="_busy" FullWidth>
+                       Disabled="_busy" FullWidth data-magnetic>
                 @(_busy ? "Signing in…" : "Sign in")
             </MudButton>
-            <MudText Typo="Typo.body2" Align="Align.Center">
-                New to Piston? <MudLink Href="@RegisterHref">Create an account</MudLink>
-            </MudText>
-        </MudStack>
-    </EditForm>
-</MudPaper>
+        </div>
+
+        <div class="auth-divider"><span>New to Piston?</span></div>
+
+        <MudButton Href="@RegisterHref" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Large" FullWidth>
+            Create an account
+        </MudButton>
+    </MudStack>
+</EditForm>
 
 @code {
     [SupplyParameterFromQuery]
@@ -40,6 +49,7 @@
     private readonly LoginModel _model = new();
     private string? _error;
     private bool _busy;
+    private bool _showPassword;
 
     private string RegisterHref => string.IsNullOrEmpty(ReturnUrl) ? "register" : $"register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
 

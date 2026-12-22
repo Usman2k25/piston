@@ -61,7 +61,7 @@
                                 @if (!ReadOnly)
                                 {
                                     <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(e)" aria-label="Edit" />
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(e)" aria-label="Delete" />
+                                    <HoldToConfirm OnConfirm="() => DeleteAsync(e)" Label="Delete" />
                                 }
                             </td>
                         </tr>
@@ -145,12 +145,6 @@
 
     private async Task DeleteAsync(ExpenseResponse e)
     {
-        if (await Dialogs.ShowMessageBoxAsync("Delete expense?", $"{Fmt.Words(e.Category)} on {Fmt.Date(e.Date)} ({Fmt.Pkr(e.Amount)}).",
-                yesText: "Delete", cancelText: "Cancel") != true)
-        {
-            return;
-        }
-
         try
         {
             await RecordsApi.DeleteExpenseAsync(e.Id);

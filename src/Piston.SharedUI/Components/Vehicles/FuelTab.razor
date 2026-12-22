@@ -65,7 +65,7 @@
                                 @if (!ReadOnly)
                                 {
                                     <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => StartEdit(f)" aria-label="Edit" />
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => DeleteAsync(f)" aria-label="Delete" />
+                                    <HoldToConfirm OnConfirm="() => DeleteAsync(f)" Label="Delete" />
                                 }
                             </td>
                         </tr>
@@ -153,12 +153,6 @@
 
     private async Task DeleteAsync(FuelEntryResponse f)
     {
-        if (await Dialogs.ShowMessageBoxAsync("Delete fuel fill?", $"{Fmt.Date(f.Date)}, {Fmt.Number(f.Litres)} L for {Fmt.Pkr(f.TotalPrice)}.",
-                yesText: "Delete", cancelText: "Cancel") != true)
-        {
-            return;
-        }
-
         try
         {
             await RecordsApi.DeleteFuelAsync(f.Id);

@@ -143,8 +143,9 @@ You can also click **Create an account** to make your own.
 dotnet build src/Piston.Mobile -t:Run -f net10.0-android
 ```
 
-It talks to the API at `http://10.0.2.2:5080`. For a real phone on the same Wi-Fi, run the API with
-`--launch-profile lan`, allow it through Windows Firewall, and set the address in the app's **Settings**.
+By default it talks to the live API at `https://piston-025u.onrender.com`. To use the API on this PC instead,
+set the address in the app's **Settings** to `http://10.0.2.2:5080` (emulator), or for a real phone on the same
+Wi-Fi run the API with `--launch-profile lan`, allow it through Windows Firewall, and enter the laptop's address.
 
 ---
 
